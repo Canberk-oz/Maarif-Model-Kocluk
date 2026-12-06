@@ -69,6 +69,8 @@
         h('div', { class: 'row wrap' },
           h('button', { class: 'btn primary', onclick: () => Store.exportData() }, 'Yedek al (dosya indir)'),
           file, h('label', { for: 'import-in', class: 'btn ghost', role: 'button', tabindex: 0, onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); file.click(); } } }, 'Yedeği geri yükle')),
+        h('h3', {}, 'Ana ekrana ekle'),
+        installSection(),
         h('h3', {}, 'Sınav yapısı'),
         h('p', { class: 'meta' }, window.EXAM.statusNote, ' Konular: ', window.CURRICULUM.note),
         h('h3', {}, 'Tehlikeli bölge'),
@@ -78,6 +80,42 @@
           await Store.resetAll(); close(); U.toast('Tüm veriler silindi.');
         } }, 'Tüm verileri sil'));
     }, { noAutofocus: true });
+  };
+
+  // ---- offline / install (PWA) ----
+  App.installPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); App.installPrompt = e; });
+  App.standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  App.isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  App.registerSW = () => {
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return; // not from file://
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return; // first install: nothing to reload
+      reloading = true; location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      const offer = (w) => U.toast('Uygulamanın yeni sürümü hazır.', { label: 'Yenile', run: () => w.postMessage('skipWaiting') });
+      if (reg.waiting && hadController) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
+      });
+    }).catch((e) => console.warn('service worker', e));
+  };
+
+  const installSection = () => {
+    if (App.standalone()) return h('p', { class: 'meta' }, 'Uygulama olarak açık. İnternet olmadan da açılır.');
+    const ios = App.isIOS();
+    return h('div', {},
+      h('p', { class: 'meta' }, 'Ana ekrana eklersen uygulama gibi tam ekran açılır ve internet olmadan da çalışır.'),
+      App.installPrompt
+        ? h('button', { class: 'btn ghost', onclick: async () => { App.installPrompt.prompt(); await App.installPrompt.userChoice.catch(() => {}); App.installPrompt = null; } }, 'Ana ekrana ekle')
+        : h('p', { class: 'meta' }, ios
+          ? 'iPhone/iPad: Safari\'de alttaki Paylaş düğmesi → "Ana Ekrana Ekle".'
+          : 'Tarayıcı menüsünden (⋮) "Ana ekrana ekle" ya da "Uygulamayı yükle" seç.'),
+      ios && h('p', { class: 'notice' }, h('span', {}, h('b', {}, 'Önemli: '), 'iPhone\'da ana ekrandaki uygulama Safari\'deki verileri görmez. Önce burada "Yedek al", sonra ana ekrandaki uygulamayı açıp Ayarlar → "Yedeği geri yükle" ile aynı dosyayı yükle. Ondan sonra hep ana ekrandaki uygulamayı kullan.')));
   };
 
   App.start = () => {
@@ -93,6 +131,7 @@
     let day = S.today();
     setInterval(() => { if (S.today() !== day) { day = S.today(); App.render(); } }, 60000);
     App.render();
+    App.registerSW();
   };
   document.addEventListener('DOMContentLoaded', App.start);
 })();
