@@ -135,4 +135,32 @@ test('stateAt: errors closed later count as open then', () => {
   assert.deepEqual(st.errors.map((e) => e.status), ['acik']);
 });
 
+test('mock exam with its own question counts (11th-grade AYT, 30 + 30)', () => {
+  const counts = { 'ayt-mat': 30, 'ayt-fen:fiz': 10, 'ayt-fen:kim': 10, 'ayt-fen:biy': 10 };
+  const d = { session: 'ayt', counts, entries: { 'ayt-mat': { correct: 20, wrong: 6 }, 'ayt-fen:fiz': { correct: 6, wrong: 2 }, 'ayt-fen:kim': { correct: 5, wrong: 1 } } };
+  const r = S.denemeResult(d, EXAM);
+  assert.equal(r.questions, 60);
+  assert.deepEqual(r.sections.map((s) => [s.questions, s.blank]), [[30, 4], [30, 16]]);
+  assert.equal(r.net, S.net(31, 9, 0.25));
+  // without counts: the standard exam, exactly as before
+  const std = S.denemeResult({ ...d, counts: undefined }, EXAM);
+  assert.deepEqual([std.questions, std.sections[1].blank], [80, 26]);
+  // a part may be left out of a short exam (0 questions)
+  assert.equal(S.denemeResult({ ...d, counts: { ...counts, 'ayt-fen:biy': 0 } }, EXAM).questions, 50);
+  // groups: a 60-question AYT is not compared with an 80-question one
+  assert.notEqual(S.denemeGroup(d, EXAM), S.denemeGroup({ ...d, counts: undefined }, EXAM));
+  assert.equal(S.denemeGroup(d, EXAM), S.denemeGroup({ ...d, entries: {} }, EXAM));
+});
+
+test('week summary compares a mock exam only with the same format', () => {
+  const short = { 'ayt-mat': 30, 'ayt-fen:fiz': 10, 'ayt-fen:kim': 10, 'ayt-fen:biy': 10 };
+  const st = { program: {}, logs: [], errors: [], denemeler: [
+    { id: 'a', date: '2027-02-20', session: 'ayt', counts: short, entries: { 'ayt-mat': { correct: 10, wrong: 0 } } },
+    { id: 'b', date: '2027-02-27', session: 'ayt', entries: { 'ayt-mat': { correct: 30, wrong: 0 } } }, // full AYT
+    { id: 'c', date: '2027-03-02', session: 'ayt', counts: short, entries: { 'ayt-mat': { correct: 14, wrong: 0 } } },
+  ] };
+  const w = S.weekSummary(st, '2027-03-01', EXAM, () => undefined);
+  assert.deepEqual(w.denemeler.map((d) => [d.id, d.delta]), [['c', 4]]);
+});
+
 console.log(`\n${n} tests passed`);

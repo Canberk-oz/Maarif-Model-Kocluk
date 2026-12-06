@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell in a cache so the app opens without internet.
 // Your data is not here: it lives in localStorage/IndexedDB and is never touched by this file.
 // VERSION is a hash of the files below, set by `node scripts/sw-version.mjs` (checked by tests/sw-list.test.mjs).
-const VERSION = 'koc-1d88d1747a';
+const VERSION = 'koc-60a3ae6c1b';
 const SHELL = [
   './',
   'index.html',

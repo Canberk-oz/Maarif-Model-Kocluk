@@ -121,6 +121,37 @@ await page.getByRole('heading', { name: 'Net kaybı nereden?' }).waitFor();
 await shot('07-denemeler');
 step('mock exam saved (51 net), one mistake tagged, loss panel shown');
 
+// 5b. an 11th-grade AYT with its own question counts (30 math + 10/10/10 science)
+await page.getByRole('button', { name: '+ Yeni deneme' }).click();
+await sheet().getByRole('radio', { name: 'AYT (SAY)' }).click();
+await sheet().getByLabel('Soru sayıları farklı').check();
+await sheet().getByLabel('Matematik soru sayısı').fill('30');
+for (const x of ['Fizik', 'Kimya', 'Biyoloji']) await sheet().getByLabel(`${x} soru sayısı`).fill('10');
+await sheet().getByPlaceholder('ör. 3D Yayınları TYT-4').fill('11. sınıf AYT-1');
+await sheet().getByLabel('Matematik doğru').fill('20');
+await sheet().getByLabel('Matematik yanlış').fill('6');
+await sheet().getByLabel('Fizik doğru').fill('11');
+assert.match(await sheet().locator('[data-net="ayt-mat"]').textContent(), /Boş 4/);
+assert.match(await sheet().locator('[data-legend="ayt-fen"]').textContent(), /30 soru/);
+await sheet().getByRole('button', { name: 'Kaydet ve yanlışları işle' }).click();
+await sheet().getByText('Fizik: doğru + yanlış 10 soruyu geçemez.').waitFor();
+await sheet().getByLabel('Fizik doğru').fill('6');
+await shot('05b-deneme-counts');
+await sheet().getByRole('button', { name: 'Kaydet ve yanlışları işle' }).click();
+await page.getByRole('button', { name: 'Şimdilik bu kadar' }).click();
+st = await state();
+const ayt = st.denemeler.find((d) => d.session === 'ayt');
+assert.deepEqual(ayt.counts, { 'ayt-mat': 30, 'ayt-fen:fiz': 10, 'ayt-fen:kim': 10, 'ayt-fen:biy': 10 });
+assert.deepEqual(st.settings.denemeCounts.ayt, ayt.counts);
+await page.locator('figcaption', { hasText: 'AYT (SAY) · 60 soru net' }).waitFor();
+assert.match(await page.locator('.deneme-card', { hasText: '11. sınıf AYT-1' }).textContent(), /60 soru/);
+// the next AYT starts with the remembered counts
+await page.getByRole('button', { name: '+ Yeni deneme' }).click();
+await sheet().getByRole('radio', { name: 'AYT (SAY)' }).click();
+assert.equal(await sheet().getByLabel('Matematik soru sayısı').inputValue(), '30');
+await sheet().getByRole('button', { name: 'Kapat' }).click();
+step('11th-grade AYT with 30 + 30 questions: blanks, limits, own chart, remembered');
+
 // 6. topic map reflects the logs
 await go('konular');
 await page.getByRole('radio', { name: 'Mat', exact: true }).click();

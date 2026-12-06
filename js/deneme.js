@@ -14,16 +14,29 @@
       let session = existing ? existing.session : 'tyt';
       let only = existing ? existing.only || '' : '';
       const entries = JSON.parse(JSON.stringify(existing ? existing.entries : {}));
+      // own question counts (e.g. 11th-grade AYT, 30 + 30); remembered per session
+      const remembered = () => (Store.state.settings.denemeCounts || {})[session];
+      let counts = {}, custom = false;
+      const loadCounts = () => {
+        const src = existing && existing.session === session ? existing.counts : remembered();
+        counts = { ...(src || {}) }; custom = !!src;
+      };
+      loadCounts();
       const name = h('input', { type: 'text', maxlength: 60, placeholder: 'ör. 3D Yayınları TYT-4', value: existing ? existing.name : '' });
       const date = h('input', { type: 'date', value: existing ? existing.date : S.today(), max: S.today() });
       const onlyWrap = h('div');
+      const customWrap = h('div');
       const secWrap = h('div', { class: 'stack' });
       const totalEl = h('div', { class: 'total-net' });
+      const current = () => ({ session, only: only || null, entries, counts: custom ? counts : null });
 
       const recalc = () => {
-        const r = S.denemeResult({ session, only: only || null, entries }, E);
-        r.sections.forEach((s) => { const el = secWrap.querySelector(`[data-net="${s.id}"]`); if (el) el.textContent = `Net ${U.fmtNet(s.net)} · Boş ${s.blank}`; });
-        totalEl.textContent = `Toplam net: ${U.fmtNet(r.net)}`;
+        const r = S.denemeResult(current(), E);
+        r.sections.forEach((s) => {
+          const el = secWrap.querySelector(`[data-net="${s.id}"]`); if (el) el.textContent = `Net ${U.fmtNet(s.net)} · Boş ${s.blank}`;
+          const lg = secWrap.querySelector(`[data-legend="${s.id}"]`); if (lg) lg.textContent = `${s.name} (${s.questions} soru)`;
+        });
+        totalEl.textContent = `Toplam net: ${U.fmtNet(r.net)}${custom ? ` · ${r.questions} soru` : ''}`;
       };
       const renderSections = () => {
         const sess = sessionOf(session);
@@ -31,19 +44,26 @@
           h('select', { onchange: (e) => { only = e.target.value; renderSections(); } },
             h('option', { value: '' }, `Tam ${sess.name} denemesi`),
             sess.sections.map((s) => h('option', { value: s.id, selected: only === s.id ? true : null }, `Branş: ${s.name}`)))));
+        customWrap.replaceChildren(h('label', { class: 'switch' },
+          h('input', { type: 'checkbox', checked: custom, onchange: (e) => { custom = e.target.checked; renderSections(); } }),
+          h('span', {}, 'Soru sayıları farklı (ör. 11. sınıf denemesi)')));
         const rows = [];
         for (const sec of sess.sections) {
           if (only && only !== sec.id) continue;
-          const parts = sec.split ? Object.entries(sec.split) : [[null, sec.questions]];
+          const parts = sec.split ? Object.keys(sec.split) : [null];
           rows.push(h('fieldset', { class: 'sec' },
-            h('legend', {}, `${sec.name} (${sec.questions} soru)`),
-            parts.map(([part, q]) => {
+            h('legend', { 'data-legend': sec.id }, sec.name),
+            parts.map((part) => {
               const key = part ? `${sec.id}:${part}` : sec.id;
+              const label = part ? U.subjectById[part].name : sec.name;
               const e = (entries[key] ||= {});
-              const inp = (k, label) => U.num({ value: e[k] ?? '', placeholder: '0', max: q, 'aria-label': `${part ? U.subjectById[part].name + ' ' : sec.name + ' '}${label}`,
+              const q = S.partCount(current(), sec, part);
+              const inp = (k, l) => U.num({ value: e[k] ?? '', placeholder: '0', 'aria-label': `${label} ${l}`,
                 oninput: (ev) => { e[k] = ev.target.value === '' ? '' : +ev.target.value; recalc(); } });
               return h('div', { class: 'dy-row' },
-                h('span', { class: 'grow' }, part ? `${U.subjectById[part].name} (${q})` : ''),
+                part && h('span', { class: 'dy-name' }, custom ? label : `${label} (${q} soru)`),
+                custom && h('label', {}, h('span', { class: 'mini' }, 'Soru'), U.num({ value: q, 'aria-label': `${label} soru sayısı`,
+                  oninput: (ev) => { counts[key] = ev.target.value === '' ? '' : +ev.target.value; recalc(); } })),
                 h('label', {}, h('span', { class: 'mini' }, 'D'), inp('correct', 'doğru')),
                 h('label', {}, h('span', { class: 'mini' }, 'Y'), inp('wrong', 'yanlış')));
             }),
@@ -56,42 +76,51 @@
       const form = h('form', { class: 'form', onsubmit: (ev) => {
         ev.preventDefault();
         const sess = sessionOf(session);
-        for (const sec of sess.sections) {
-          if (only && only !== sec.id) continue;
-          const parts = sec.split ? Object.entries(sec.split) : [[null, sec.questions]];
-          for (const [part, q] of parts) {
-            const e = entries[part ? `${sec.id}:${part}` : sec.id] || {};
-            if ((+e.correct || 0) + (+e.wrong || 0) > q) {
-              const p = form.querySelector('.form-error') || h('p', { class: 'form-error', role: 'alert' });
-              p.textContent = `${part ? U.subjectById[part].name : sec.name}: doğru + yanlış ${q} soruyu geçemez.`;
-              form.prepend(p); return;
-            }
+        const fail = (msg) => { const p = form.querySelector('.form-error') || h('p', { class: 'form-error', role: 'alert' }); p.textContent = msg; form.prepend(p); };
+        // the counts of this exam: only those in scope, only those that differ from the standard
+        const own = {};
+        const inScope = sess.sections.filter((sec) => !only || only === sec.id);
+        for (const sec of inScope) {
+          for (const part of sec.split ? Object.keys(sec.split) : [null]) {
+            const key = part ? `${sec.id}:${part}` : sec.id;
+            const q = S.partCount(current(), sec, part);
+            const std = part ? sec.split[part] : sec.questions;
+            if (custom && q !== std) own[key] = q;
+            const e = entries[key] || {};
+            if ((+e.correct || 0) + (+e.wrong || 0) > q) return fail(`${part ? U.subjectById[part].name : sec.name}: doğru + yanlış ${q} soruyu geçemez.`);
           }
         }
+        if (custom && !S.denemeResult(current(), E).questions) return fail('Soru sayısı 0 olamaz.');
         // keep only the entries of the chosen scope
         const clean = {};
         for (const [k, v] of Object.entries(entries)) {
           const secId = k.split(':')[0];
-          if (!sess.sections.some((s) => s.id === secId) || (only && only !== secId)) continue;
+          if (!inScope.some((s) => s.id === secId)) continue;
           clean[k] = { correct: +v.correct || 0, wrong: +v.wrong || 0 };
         }
         const d = Object.assign(existing ? { ...existing } : { id: U.uid(), errorIds: [] },
           { session, only: only || null, name: name.value.trim(), date: date.value || S.today(), entries: clean });
+        if (Object.keys(own).length) d.counts = own; else delete d.counts;
         Store.update((st) => {
           const i = st.denemeler.findIndex((x) => x.id === d.id);
           if (i >= 0) st.denemeler[i] = d; else st.denemeler.push(d);
+          // remember the counts for the next exam of this session
+          const mem = (st.settings.denemeCounts ||= {});
+          if (custom && Object.keys(own).length) mem[session] = { ...(only ? mem[session] : {}), ...own };
+          else if (!only) delete mem[session];
         });
         close();
         if (onSaved) onSaved(d);
         if (!existing && S.denemeResult(d, E).wrong > 0) App.tagDeneme(d.id);
       } },
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Oturum'),
-        U.chips(E.sessions.map((s) => [s.id, s.name]), session, (v) => { session = v; only = ''; renderSections(); }, { label: 'Oturum' })),
-      onlyWrap,
-      h('div', { class: 'grid2' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Deneme adı'), name), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Tarih'), date)),
-      secWrap, totalEl,
-      h('p', { class: 'meta' }, `Net = doğru − yanlış × ${E.wrongPenalty}. Soru sayıları son uygulanan YKS yapısına göre; 2028 için ÖSYM henüz açıklamadı.`),
-      h('button', { class: 'btn primary block', type: 'submit' }, existing ? 'Kaydet' : 'Kaydet ve yanlışları işle'));
+        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Oturum'),
+          U.chips(E.sessions.map((s) => [s.id, s.name]), session, (v) => { session = v; only = ''; loadCounts(); renderSections(); }, { label: 'Oturum' })),
+        onlyWrap,
+        h('div', { class: 'grid2' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Deneme adı'), name), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Tarih'), date)),
+        customWrap,
+        secWrap, totalEl,
+        h('p', { class: 'meta' }, `Net = doğru − yanlış × ${E.wrongPenalty}. Standart soru sayıları son uygulanan YKS yapısına göre; 2028 için ÖSYM henüz açıklamadı. Denemen daha kısaysa "Soru sayıları farklı"yı aç: uygulama bir sonraki deneme için hatırlar.`),
+        h('button', { class: 'btn primary block', type: 'submit' }, existing ? 'Kaydet' : 'Kaydet ve yanlışları işle'));
       renderSections();
       return form;
     });
@@ -177,12 +206,16 @@
   Screens.denemeler = () => {
     const st = Store.state;
     const list = [...st.denemeler].sort((a, b) => (a.date < b.date ? 1 : -1));
-    const charts = E.sessions.map((sess) => {
-      const pts = st.denemeler.filter((d) => d.session === sess.id && !d.only)
-        .sort((a, b) => (a.date < b.date ? -1 : 1))
-        .map((d) => ({ date: d.date, name: d.name, net: S.denemeResult(d, E).net }));
-      return pts.length ? trendChart(sess.name, pts, sess.sections.reduce((a, s) => a + s.questions, 0)) : null;
-    }).filter(Boolean);
+    // one chart per session and number of questions: a 60-question AYT is not compared with a full one
+    const charts = E.sessions.flatMap((sess) => {
+      const std = sess.sections.reduce((a, s) => a + s.questions, 0);
+      const full = st.denemeler.filter((d) => d.session === sess.id && !d.only).sort((a, b) => (a.date < b.date ? -1 : 1));
+      const formats = [...new Set(full.map((d) => S.denemeResult(d, E).questions))].sort((a, b) => b - a);
+      return formats.map((q) => {
+        const pts = full.filter((d) => S.denemeResult(d, E).questions === q).map((d) => ({ date: d.date, name: d.name, net: S.denemeResult(d, E).net }));
+        return trendChart(q === std ? sess.name : `${sess.name} · ${q} soru`, pts, q);
+      });
+    });
 
     // where are the nets lost? (tagged mock-exam mistakes)
     const derrs = st.errors.filter((e) => e.origin === 'deneme');
@@ -209,7 +242,7 @@
       const tagged = (d.errorIds || []).length;
       return h('article', { class: 'card deneme-card' },
         h('div', { class: 'row between' },
-          h('div', {}, h('div', { class: 'kicker' }, `${typeLabel(d)} · ${U.fmtDate(d.date)}`), h('div', { class: 'title' }, d.name || 'Deneme')),
+          h('div', {}, h('div', { class: 'kicker' }, `${typeLabel(d)}${d.counts ? ` · ${r.questions} soru` : ''} · ${U.fmtDate(d.date)}`), h('div', { class: 'title' }, d.name || 'Deneme')),
           h('div', { class: 'big-net' }, U.fmtNet(r.net), h('span', {}, 'net'))),
         h('div', { class: 'sec-nets' }, r.sections.map((s) => h('span', {}, `${s.name} ${U.fmtNet(s.net)}`))),
         h('div', { class: 'row wrap' },

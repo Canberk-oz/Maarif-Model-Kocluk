@@ -338,3 +338,8 @@ table.num td:nth-child(n+2), table.num th:nth-child(n+2) { text-align: right; fo
 .coverage li { display: grid; grid-template-columns: 5rem 1fr 3.6rem; gap: 8px; align-items: center; padding: 5px 0; }
 .coverage .link { text-align: left; padding: 0; }
 .coverage .meta { text-align: right; font-variant-numeric: tabular-nums; }
+/* mock exam rows: the part name on its own line, the number fields share the next one */
+.dy-row { flex-wrap: wrap; }
+.dy-row .dy-name { flex-basis: 100%; font-weight: 600; font-size: .9rem; }
+.dy-row label { flex: 1 1 0; min-width: 0; }
+.dy-row input { width: 100%; min-width: 0; }

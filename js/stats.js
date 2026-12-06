@@ -17,6 +17,14 @@
   // ---- exam ----
   S.net = (correct, wrong, penalty) => +(correct - wrong * (penalty ?? 0.25)).toFixed(2);
 
+  // Question count of one part of a section ('ayt-mat', or 'ayt-fen' + 'fiz'). A mock exam may have
+  // its own counts (deneme.counts, same keys as entries), e.g. an 11th-grade AYT with 30 + 30 questions.
+  S.partCount = (deneme, sec, part) => {
+    const c = deneme.counts && deneme.counts[part ? `${sec.id}:${part}` : sec.id];
+    if (c != null && c !== '' && +c >= 0) return +c;
+    return part ? sec.split[part] : sec.questions;
+  };
+
   // Entries of a mock exam: { 'tyt-mat': {correct, wrong}, 'tyt-fen:fiz': {correct, wrong}, ... }
   // Returns per-section {correct, wrong, blank, questions, net} and totals.
   S.denemeResult = (deneme, exam) => {
@@ -24,19 +32,21 @@
     const sections = [];
     for (const sec of session ? session.sections : []) {
       if (deneme.only && deneme.only !== sec.id) continue;
-      let correct = 0, wrong = 0;
-      const keys = sec.split ? Object.keys(sec.split).map((k) => `${sec.id}:${k}`) : [sec.id];
-      for (const k of keys) {
-        const e = (deneme.entries || {})[k] || {};
+      let correct = 0, wrong = 0, questions = 0;
+      for (const part of sec.split ? Object.keys(sec.split) : [null]) {
+        const e = (deneme.entries || {})[part ? `${sec.id}:${part}` : sec.id] || {};
         correct += +e.correct || 0; wrong += +e.wrong || 0;
+        questions += S.partCount(deneme, sec, part);
       }
-      const blank = Math.max(0, sec.questions - correct - wrong);
-      sections.push({ id: sec.id, name: sec.name, questions: sec.questions, correct, wrong, blank,
+      const blank = Math.max(0, questions - correct - wrong);
+      sections.push({ id: sec.id, name: sec.name, questions, correct, wrong, blank,
         net: S.net(correct, wrong, exam.wrongPenalty) });
     }
-    const total = sections.reduce((a, s) => ({ correct: a.correct + s.correct, wrong: a.wrong + s.wrong }), { correct: 0, wrong: 0 });
-    return { sections, net: S.net(total.correct, total.wrong, exam.wrongPenalty), wrong: total.wrong };
+    const total = sections.reduce((a, s) => ({ correct: a.correct + s.correct, wrong: a.wrong + s.wrong, questions: a.questions + s.questions }), { correct: 0, wrong: 0, questions: 0 });
+    return { sections, net: S.net(total.correct, total.wrong, exam.wrongPenalty), wrong: total.wrong, questions: total.questions };
   };
+  // Exams are comparable only within the same session, scope and number of questions.
+  S.denemeGroup = (deneme, exam) => `${deneme.session}|${deneme.only || ''}|${S.denemeResult(deneme, exam).questions}`;
 
   // ---- error notebook: spaced re-solve ----
   // Due 1 -> 3 -> 7 -> 21 days after each success; a failure restarts at 1 day.
@@ -146,7 +156,7 @@
     // mock exams of the week, each against the previous one of the same kind
     const all = [...(state.denemeler || [])].filter((d) => !d.only).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     out.denemeler = all.map((d, i) => ({ d, i })).filter(({ d }) => inWeek(d.date)).map(({ d, i }) => {
-      const prev = all.slice(0, i).reverse().find((x) => x.session === d.session);
+      const prev = all.slice(0, i).reverse().find((x) => S.denemeGroup(x, exam) === S.denemeGroup(d, exam));
       const net = S.denemeResult(d, exam).net;
       return { id: d.id, name: d.name, session: d.session, date: d.date, net, delta: prev ? +(net - S.denemeResult(prev, exam).net).toFixed(2) : null };
     });
