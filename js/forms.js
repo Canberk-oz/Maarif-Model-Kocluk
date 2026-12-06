@@ -20,6 +20,11 @@
     ['hata', 'Hata defteri'],
   ];
   F.kindLabel = (k) => (F.KINDS.find((x) => x[0] === k) || [, k])[1];
+  F.blockTitle = (b) => {
+    if (b.topicId) return U.topicName(b.topicId);
+    if (b.kind === 'tekrar') return b.subject && U.subjectById[b.subject] ? `Karışık sorular · ${U.subjectById[b.subject].name}` : 'Karışık sorular';
+    return b.kind === 'hata' ? 'Bugünkü hata tekrarları' : b.kind === 'deneme' ? 'Deneme sınavı' : '';
+  };
 
   // Topics used most recently (logs, errors, program), newest first.
   F.recentTopics = (subjects, n = 6) => {

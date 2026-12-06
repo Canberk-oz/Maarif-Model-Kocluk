@@ -13,7 +13,7 @@
     const prevBlocks = st.program[prevWeek] || [];
 
     const copyPrev = () => Store.update((s) => {
-      s.program[week] = [...(s.program[week] || []), ...prevBlocks.map((b) => ({ id: U.uid(), created: today, day: b.day, kind: b.kind, topicId: b.topicId, target: b.target, minutes: b.minutes, note: b.note }))];
+      s.program[week] = [...(s.program[week] || []), ...prevBlocks.map((b) => ({ id: U.uid(), created: today, day: b.day, kind: b.kind, topicId: b.topicId, subject: b.subject || null, target: b.target, minutes: b.minutes, note: b.note }))];
     });
 
     const days = U.DAYS.map((name, i) => {
@@ -43,8 +43,12 @@
         h('div', {}, h('b', {}, `${done}/${planned}`), h('span', {}, 'blok tamam')),
         h('div', {}, h('b', {}, `${solved}${targetQ ? '/' + targetQ : ''}`), h('span', {}, 'soru (yapılan/hedef)'))),
       !blocks.length && h('div', { class: 'empty' },
-        h('p', {}, 'Bu hafta boş. Her güne ne çalışacağını ekle: konu, soru hedefi, deneme ya da hata tekrarı.'),
-        prevBlocks.length > 0 && h('button', { class: 'btn primary', onclick: copyPrev }, `Geçen haftayı kopyala (${prevBlocks.length} blok)`)),
+        h('p', {}, 'Bu hafta boş. "Hazırla" konu durumuna, açık hatalarına ve ayırdığın süreye göre bir taslak çıkarır; ya da her güne kendin ekle.'),
+        h('div', { class: 'row center wrap' },
+          h('button', { class: 'btn primary', onclick: () => F.openPlan(week) }, 'Hazırla'),
+          prevBlocks.length > 0 && h('button', { class: 'btn ghost', onclick: copyPrev }, `Geçen haftayı kopyala (${prevBlocks.length} blok)`))),
+      blocks.length > 0 && week >= S.weekStart(today) && h('div', { class: 'row end' },
+        h('button', { class: 'btn small ghost', onclick: () => F.openPlan(week) }, 'Hazırla: boş zamanları doldur')),
       h('div', { class: 'days' }, days),
       blocks.length > 0 && prevBlocks.length > 0 && h('button', { class: 'link', onclick: copyPrev }, 'Geçen haftanın bloklarını da ekle'));
   };

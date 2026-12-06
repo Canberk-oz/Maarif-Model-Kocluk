@@ -284,3 +284,14 @@ details.more[open] > summary { margin-bottom: 8px; }
 }
 .toast .link { color: var(--s-ogreniliyor); white-space: nowrap; }
 @media (prefers-color-scheme: dark) { .toast .link { color: var(--s-yok); } }
+
+/* Hazırla (weekly draft) */
+.why { font-size: .82rem; color: var(--ink-2); margin-top: 2px; }
+.why::before { content: "→ "; color: var(--ink-3); }
+.min-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.min-grid label { display: flex; flex-direction: column; gap: 2px; }
+.min-grid input { width: 100%; }
+.block-card.draft { padding-right: 6px; }
+.draft-actions { display: flex; gap: 2px; align-self: center; }
+.sticky-actions { position: sticky; bottom: 0; background: var(--surface); padding: 10px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; }
+.unit-school { margin: 4px 14px 8px; font-size: .9rem; }

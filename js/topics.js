@@ -95,6 +95,12 @@
             h('div', { class: 'kicker' }, `${U.gradeLabel(u)}${u.grade ? ` · ${u.no}. ${u.kind}` : ''} · ${u.exam.tyt === 'muhtemel' ? 'TYT' : u.exam.tyt ? 'TYT?' : ''}${u.exam.ayt ? (u.exam.tyt ? ' · ' : '') + 'AYT' : ''}`),
             h('div', { class: 'title' }, u.title),
             h('div', { class: 'unit-bar' }, bar(c, u.topics.length), h('span', { class: 'meta nowrap' }, `${u.topics.length - c.yok}/${u.topics.length} başlandı`)))),
+        h('label', { class: 'switch unit-school' },
+          h('input', { type: 'checkbox', checked: u.topics.every((t) => st.topics[t.id] && st.topics[t.id].school), onchange: (e) => {
+            const on = e.target.checked;
+            Store.update((s) => { u.topics.forEach((t) => { s.topics[t.id] = { ...(s.topics[t.id] || {}), school: on }; }); });
+          } }),
+          h('span', {}, 'Ünitenin tamamı okulda işlendi')),
         h('ul', { class: 'topics' }, rows));
       return det;
     });

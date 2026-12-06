@@ -135,6 +135,35 @@ await shot('09-topic-detail');
 await sheet().getByRole('button', { name: 'Kapat' }).click();
 step('topic map shows 20 questions, 75%, status Öğreniliyor');
 
+// 6b. mark a whole unit as taught at school, then let "Hazırla" plan next week
+const unit = page.locator('details.unit', { hasText: 'Fonksiyonların Türevi' });
+await unit.getByLabel('Ünitenin tamamı okulda işlendi').check();
+st = await state();
+const unitTopics = Object.entries(st.topics).filter(([, v]) => v.school).length;
+assert.ok(unitTopics >= 2, 'unit topics marked');
+await go('program');
+await page.getByRole('button', { name: 'Sonraki hafta' }).click();
+await page.getByRole('button', { name: 'Hazırla', exact: true }).click();
+await sheet().getByLabel('Pazartesi dakika').fill('90');
+await sheet().getByRole('button', { name: 'Taslağı oluştur' }).click();
+await sheet().getByText('Okulda işlendi, henüz soru çözülmedi').first().waitFor();
+await shot('11-hazirla-draft');
+const addBtn = sheet().getByRole('button', { name: /^Programa ekle \(\d+ blok\)$/ });
+const nBefore = +(await addBtn.textContent()).match(/\d+/)[0];
+await sheet().getByRole('button', { name: 'Çıkar' }).first().click();
+assert.equal(+(await addBtn.textContent()).match(/\d+/)[0], nBefore - 1);
+await addBtn.click();
+st = await state();
+const next = st.program['2026-12-14'];
+assert.equal(next.length, nBefore - 1);
+assert.ok(next.every((b) => b.auto && b.why));
+assert.equal(st.settings.plan.minutes[0], 90);
+assert.ok(next.filter((b) => b.day === 0).reduce((a, b) => a + b.minutes, 0) <= 90);
+assert.ok(next.some((b) => b.kind === 'deneme' && b.day === 6));
+await page.locator('.why').first().waitFor();
+await shot('12-program-hazirla');
+step(`Hazırla planned next week (${next.length} blocks, each with a reason)`);
+
 // 7. backup: export -> delete everything -> import -> identical
 await go('bugun');
 await shot('10-today');

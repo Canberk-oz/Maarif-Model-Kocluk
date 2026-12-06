@@ -10,9 +10,10 @@
     return h('article', { class: 'card block-card kind-' + b.kind + (b.done ? ' done' : '') },
       h('div', { class: 'grow' },
         h('div', { class: 'kicker' }, F.kindLabel(b.kind), target && ` · ${target}`),
-        h('div', { class: 'title' }, b.topicId ? U.topicName(b.topicId) : (b.kind === 'tekrar' ? 'Karışık sorular' : b.kind === 'hata' ? 'Bugünkü hata tekrarları' : b.kind === 'deneme' ? 'Deneme sınavı' : '')),
+        h('div', { class: 'title' }, F.blockTitle(b)),
         b.topicId && !compact && h('div', { class: 'meta' }, U.topicPath(b.topicId)),
         b.note && h('div', { class: 'meta' }, b.note),
+        b.why && !b.done && h('div', { class: 'why' }, b.why),
         log && h('div', { class: 'result' }, `${log.solved} soru · ${log.correct} doğru · ${log.wrong} yanlış`)),
       b.done
         ? h('button', { class: 'btn small ghost', 'aria-label': 'Tamamlandı, geri al', title: 'Geri al', onclick: () => F.undoBlock(week, b) }, '✓')
@@ -51,9 +52,12 @@
       blocks.length
         ? h('div', { class: 'stack' }, blocks.map((b) => Screens.blockCard(week, b)))
         : h('div', { class: 'empty' }, h('p', {}, weekBlocks.length ? 'Bugün için blok yok.' : 'Bu hafta için program yok.'),
-          h('div', { class: 'row center' },
-            h('a', { class: 'btn primary', href: '#/program' }, weekBlocks.length ? 'Programa git' : 'Programı kur'),
-            h('button', { class: 'btn ghost', onclick: () => F.openLog() }, 'Soru kaydet'))),
+          h('div', { class: 'row center wrap' },
+            weekBlocks.length
+              ? h('a', { class: 'btn primary', href: '#/program' }, 'Programa git')
+              : h('button', { class: 'btn primary', onclick: () => F.openPlan(week) }, 'Haftayı hazırla'),
+            h('button', { class: 'btn ghost', onclick: () => F.openLog() }, 'Soru kaydet')),
+          !weekBlocks.length && h('p', { class: 'meta' }, 'Hazırla; konu durumuna, açık hatalarına ve ayırdığın süreye göre bir taslak çıkarır. İstersen ', h('a', { href: '#/program' }, 'kendin kur'), '.')),
 
       h('h2', {}, 'Hata tekrarları', due.length ? ` (${due.length})` : ''),
       due.length

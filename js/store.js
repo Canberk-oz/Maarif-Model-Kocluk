@@ -2,16 +2,17 @@
 (function () {
   'use strict';
   const KEY = 'koc.v1';
-  const SCHEMA = 1;
+  const SCHEMA = 2; // 2: settings.plan (Hazırla preferences), reviews
 
   const defaults = () => ({
     schemaVersion: SCHEMA,
-    settings: { examDate: window.EXAM.estimatedDate, grade: 11, lastBackup: null, createdAt: S.today() },
+    settings: { examDate: window.EXAM.estimatedDate, grade: 11, lastBackup: null, createdAt: S.today(), plan: P.prefs(null) },
     topics: {},
     logs: [],
     program: {},
     errors: [],
     denemeler: [],
+    reviews: {}, // weekISO -> { note, created }
   });
 
   function migrate(st) {
