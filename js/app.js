@@ -13,9 +13,11 @@
     ['hatalar', 'Hatalar', '✎'],
     ['denemeler', 'Denemeler', '↗'],
   ];
+  const HIDDEN = [['istatistik', 'İstatistik']]; // reached from the header, not the bottom nav
+  const ALL = [...ROUTES, ...HIDDEN];
   const current = () => {
     const r = (location.hash.match(/^#\/(\w+)/) || [])[1];
-    return ROUTES.some((x) => x[0] === r) ? r : 'bugun';
+    return ALL.some((x) => x[0] === r) ? r : 'bugun';
   };
 
   App.render = () => {
@@ -34,10 +36,11 @@
     main.dataset.route = route;
     if (sameRoute) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
     document.querySelectorAll('.nav a').forEach((a) => a.setAttribute('aria-current', a.dataset.route === route ? 'page' : 'false'));
+    document.getElementById('stats-btn').setAttribute('aria-current', route === 'istatistik' ? 'page' : 'false');
     const due = Store.state.errors.filter((e) => S.isDue(e, S.today())).length;
     const badge = document.querySelector('.nav a[data-route="hatalar"] .badge');
     badge.textContent = due || ''; badge.hidden = !due;
-    document.title = `${ROUTES.find((x) => x[0] === route)[1]} · Çalışma Koçu`;
+    document.title = `${ALL.find((x) => x[0] === route)[1]} · Çalışma Koçu`;
   };
 
   App.openSettings = () => {
@@ -82,6 +85,7 @@
       h('a', { href: `#/${id}`, 'data-route': id }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, icon), h('span', {}, label),
         id === 'hatalar' ? h('span', { class: 'badge', hidden: true, 'aria-label': 'bugün tekrar' }) : null)));
     document.getElementById('settings-btn').addEventListener('click', App.openSettings);
+    document.getElementById('stats-btn').addEventListener('click', () => { location.hash = '#/istatistik'; });
     document.getElementById('fab').addEventListener('click', () => F.openLog());
     window.addEventListener('hashchange', App.render);
     Store.onChange(App.render);

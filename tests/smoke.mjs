@@ -180,6 +180,17 @@ st = await state();
 assert.equal(st.reviews['2026-12-07'].note, 'Fiziği sabaha al.');
 step('weekly review shows the week and saves a note');
 
+// 6d. statistics screen (header button)
+await page.getByRole('button', { name: 'İstatistik' }).click();
+await page.getByRole('heading', { name: 'İstatistik', level: 1 }).waitFor();
+assert.deepEqual(await page.locator('.summary.four b').allTextContents(), ['1', '1/30', '20', '%75']);
+assert.equal(await page.locator('svg.heat rect').count(), 7 * 11 + 2); // 11 full weeks + Mon, Tue
+await page.locator('svg.heat rect.h1').first().waitFor();
+await page.locator('svg.chart .col').first().waitFor();
+assert.match(await page.locator('.hbars').first().textContent(), /Mat.*20 soru.*%75/);
+await shot('14-istatistik');
+step('statistics: streak, heatmap, weekly columns, accuracy');
+
 // 7. backup: export -> delete everything -> import -> identical
 await go('bugun');
 await shot('10-today');

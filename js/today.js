@@ -43,7 +43,8 @@
           h('h1', {}, daysLeft > 0 ? `YKS'ye ${daysLeft} gün` : 'Sınav günü geldi')),
         h('div', { class: 'hero-stats' },
           h('div', {}, h('b', {}, todaySolved), h('span', {}, 'bugün soru')),
-          h('div', {}, h('b', {}, `${weekBlocks.filter((b) => b.done).length}/${weekBlocks.length}`), h('span', {}, 'haftalık blok')))),
+          h('div', {}, h('b', {}, `${weekBlocks.filter((b) => b.done).length}/${weekBlocks.length}`), h('span', {}, 'haftalık blok'))),
+        hasData && h('a', { class: 'hero-link', href: '#/istatistik' }, 'İstatistik →')),
 
       needBackup && h('div', { class: 'notice' },
         h('span', {}, lastBackup ? `Son yedek ${U.fmtDate(lastBackup)}. Veriler yalnızca bu telefonda duruyor.` : 'Henüz yedek almadın. Veriler yalnızca bu telefonda duruyor.'),

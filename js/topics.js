@@ -56,6 +56,10 @@
     unsub = Store.onChange(() => { if (document.body.contains(s.el)) s.content.replaceChildren(render(s.close)); });
   };
 
+  // stacked status bar for a set of topics (counts by status, total)
+  Screens.statusBar = (c, n) => h('div', { class: 'sbar', role: 'img', 'aria-label': STATUS_ORDER.map((k) => `${S.STATUS[k]} ${c[k]}`).join(', ') },
+    STATUS_ORDER.map((k) => c[k] ? h('span', { class: 's-' + k, style: { width: `${(100 * c[k]) / n}%` } }) : null));
+
   Screens.konular = () => {
     const ui = (App.ui.topics ||= { subject: 'mat', grade: null, exam: 'all', open: {} });
     const st = Store.state;
@@ -69,8 +73,7 @@
     const counts = { yok: 0, ogreniliyor: 0, pekisiyor: 0, saglam: 0 };
     units.forEach((u) => u.topics.forEach((t) => counts[S.topicStatus(stats[t.id])]++));
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    const bar = (c, n) => h('div', { class: 'sbar', role: 'img', 'aria-label': STATUS_ORDER.map((k) => `${S.STATUS[k]} ${c[k]}`).join(', ') },
-      STATUS_ORDER.map((k) => c[k] ? h('span', { class: 's-' + k, style: { width: `${(100 * c[k]) / n}%` } }) : null));
+    const bar = Screens.statusBar;
 
     const unitEls = units.map((u) => {
       const c = { yok: 0, ogreniliyor: 0, pekisiyor: 0, saglam: 0 };
