@@ -61,20 +61,61 @@
   U.SUBJECT_SHORT = { tur: 'Türkçe', mat: 'Mat', fiz: 'Fizik', kim: 'Kimya', biy: 'Biyo', tar: 'Tarih', ink: 'İnkılap', cog: 'Coğ', fel: 'Felsefe', din: 'Din' };
 
   // ---- images ----
-  U.resizeImage = (file, max = 1000, quality = 0.75) => new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', quality));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Görsel okunamadı')); };
-    img.src = url;
-  });
+  // Photos are shrunk to a ~1000 px JPEG. HEIC (Samsung "high efficiency" photos, which Android
+  // browsers cannot open) is converted first with vendor/heic2any.min.js, loaded only when needed.
+  const HEIC_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1'];
+  U.isHeic = async (file) => {
+    if (/image\/hei[cf]/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || '')) return true;
+    const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 32).arrayBuffer()));
+    return head.slice(4, 8) === 'ftyp' && HEIC_BRANDS.some((b) => head.slice(8).includes(b));
+  };
+  const decodeImage = async (blob) => {
+    if (window.createImageBitmap) { try { return await createImageBitmap(blob); } catch (e) { /* try <img> */ } }
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(blob);
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  };
+  let heicLib = null;
+  const loadHeic = () => (heicLib ||= new Promise((resolve, reject) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/heic2any.min.js';
+    sc.onload = () => resolve(window.heic2any);
+    sc.onerror = () => { heicLib = null; sc.remove(); reject(new Error('load')); };
+    document.head.append(sc);
+  }));
+  U.HEIC_TIP = 'Kalıcı çözüm: Kamera → Ayarlar → Gelişmiş seçenekler → "Yüksek verimli resimler" kapalı olursa fotoğraflar JPEG kaydedilir.';
+  // U.resizeImage(file, max, quality, onStatus) -> JPEG data URL; throws an Error with a message for the user
+  U.resizeImage = async (file, max = 1000, quality = 0.75, onStatus) => {
+    let img;
+    try {
+      img = await decodeImage(file);
+    } catch (e) {
+      const heic = await U.isHeic(file).catch(() => false);
+      if (!heic) throw new Error(`Bu fotoğraf açılamadı${file.type ? ` (${file.type})` : ''}. Ekran görüntüsünü alıp onu eklemeyi dene.`);
+      if (onStatus) onStatus('Fotoğraf dönüştürülüyor…');
+      let lib;
+      try { lib = await loadHeic(); } catch (x) { throw new Error('HEIC dönüştürücü yüklenemedi; bir kez internete bağlıyken dene. ' + U.HEIC_TIP); }
+      try {
+        let jpeg = await lib({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+        if (Array.isArray(jpeg)) jpeg = jpeg[0];
+        img = await decodeImage(jpeg);
+      } catch (x) {
+        console.warn('heic', x);
+        throw new Error('Bu HEIC fotoğraf dönüştürülemedi. Ekran görüntüsünü alıp onu ekleyebilirsin. ' + U.HEIC_TIP);
+      }
+    }
+    const w = img.width, hgt = img.height;
+    const scale = Math.min(1, max / Math.max(w, hgt));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(hgt * scale));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    if (img.close) img.close();
+    return c.toDataURL('image/jpeg', quality);
+  };
 
   // ---- toast ----
   U.toast = (msg, action) => {

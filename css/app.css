@@ -343,3 +343,4 @@ table.num td:nth-child(n+2), table.num th:nth-child(n+2) { text-align: right; fo
 .dy-row .dy-name { flex-basis: 100%; font-weight: 600; font-size: .9rem; }
 .dy-row label { flex: 1 1 0; min-width: 0; }
 .dy-row input { width: 100%; min-width: 0; }
+.btn.busy { opacity: .7; pointer-events: none; }

@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell in a cache so the app opens without internet.
 // Your data is not here: it lives in localStorage/IndexedDB and is never touched by this file.
 // VERSION is a hash of the files below, set by `node scripts/sw-version.mjs` (checked by tests/sw-list.test.mjs).
-const VERSION = 'koc-60a3ae6c1b';
+const VERSION = 'koc-d55a4415fb';
 const SHELL = [
   './',
   'index.html',
@@ -45,7 +45,14 @@ self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.ski
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).catch(() => {
+  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+    // files loaded only when needed (vendor/: the HEIC converter) are kept after their first use
+    if (res.ok && new URL(req.url).pathname.includes('/vendor/')) {
+      const copy = res.clone();
+      caches.open(VERSION).then((c) => c.put(req, copy));
+    }
+    return res;
+  }).catch(() => {
     if (req.mode === 'navigate') return caches.match('index.html');
     return Response.error();
   })));

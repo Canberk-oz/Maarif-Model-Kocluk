@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -27,6 +28,10 @@ try {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   console.log('ok - service worker installed and controls the page');
+  // convert a HEIC once while online: the converter is then kept for offline use
+  const heic = [...readFileSync(new URL('./fixtures/soru.heic', import.meta.url))];
+  const convert = () => page.evaluate(async (bytes) => (await U.resizeImage(new File([new Uint8Array(bytes)], 'image', { type: '' }))).slice(0, 15), heic);
+  assert.equal(await convert(), 'data:image/jpeg');
   await page.evaluate(() => Store.update((s) => { s.logs.push({ id: 'off1', date: S.today(), topicId: Object.keys(U.topicIndex)[0], solved: 12, correct: 10, wrong: 2 }); }));
 
   await ctx.setOffline(true);
@@ -36,6 +41,8 @@ try {
   await page.goto(url + '#/istatistik');
   await page.locator('svg.heat').waitFor();
   console.log('ok - offline reload shows the app and its data');
+  assert.equal(await convert(), 'data:image/jpeg');
+  console.log('ok - HEIC photos convert offline after the first use');
   await ctx.setOffline(false);
   assert.deepEqual(problems, []);
   console.log('\noffline test passed');

@@ -20,6 +20,7 @@ Veriler yalnızca telefonun tarayıcısında saklanır (sunucu yok). **Ayarlar >
 ## Dosyalar
 - `index.html`, `css/`, `js/`: uygulama (derleme adımı yok, düz JavaScript)
 - `sw.js`, `manifest.webmanifest`, `icons/`: çevrimdışı çalışma ve ana ekran simgesi
+- `vendor/`: HEIC fotoğraf çevirici (Samsung'un "yüksek verimli" fotoğrafları için; yalnızca gerektiğinde yüklenir), lisans notlarıyla
 - `data/curriculum.js`: konu veritabanı (üretilmiş dosya), `KONULAR.md`: okunabilir liste
 - `data/exam.js`: YKS yapısı (**varsayım**: 2028 için ÖSYM açıklaması bekleniyor)
 - `SOURCES.md`: kaynaklar ve verinin nasıl üretildiği

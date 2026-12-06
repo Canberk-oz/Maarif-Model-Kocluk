@@ -66,8 +66,15 @@ step('block completed with log 20/15/5');
 // 3. add a wrong answer to the error notebook, with a photo
 await page.getByRole('button', { name: '5 yanlışı deftere ekle' }).click();
 await sheet().getByRole('radio', { name: 'İşlem hatası' }).click();
+// a file that is not an image -> a clear message
+await sheet().locator('input[type=file]').setInputFiles({ name: 'bozuk.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not an image') });
+await sheet().getByText('Bu fotoğraf açılamadı (image/jpeg). Ekran görüntüsünü alıp onu eklemeyi dene.').waitFor();
 await sheet().locator('input[type=file]').setInputFiles({ name: 'soru.png', mimeType: 'image/png', buffer: png() });
 await sheet().locator('.photo-preview img').waitFor();
+// a Samsung gallery HEIC, sent with no type and no extension: converted to JPEG
+await sheet().locator('input[type=file]').setInputFiles({ name: 'image', mimeType: 'application/octet-stream', buffer: readFileSync(new URL('./fixtures/soru.heic', import.meta.url)) });
+await page.waitForFunction(() => { const i = document.querySelector('.sheet .photo-preview img'); return i && i.naturalWidth === 1000; });
+assert.match(await sheet().locator('.photo-preview img').getAttribute('src'), /^data:image\/jpeg/);
 await sheet().getByPlaceholder('Kitap, sayfa, soru no').fill('Test kitabı s.12 no.4');
 await shot('03-error-form');
 await sheet().getByRole('button', { name: 'Kaydet', exact: true }).click();
@@ -76,7 +83,7 @@ st = await state();
 assert.equal(st.errors.length, 1);
 assert.equal(st.errors[0].due, '2026-12-08');
 assert.equal(st.errors[0].hasPhoto, true);
-step('error saved with photo, due tomorrow');
+step('error saved with photo (bad file explained, HEIC converted), due tomorrow');
 
 // 4. next day: the error is due; solve it
 await page.clock.setFixedTime(new Date('2026-12-08T09:00:00'));

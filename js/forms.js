@@ -165,12 +165,20 @@
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fotoğrafı kaldır', onclick: () => { photo = ''; showPreview(null); } }, '✕')) : '');
       if (existing && existing.hasPhoto) Store.getPhoto(existing.id).then((u) => { if (photo === null) showPreview(u); });
       const pid = 'photo-' + U.uid();
-      const fileInput = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', id: pid, onchange: async (e) => {
+      let pending = null; // a photo being read/converted
+      const photoBtnText = '📷 Fotoğraf çek / seç';
+      const fileInput = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', id: pid, onchange: (e) => {
         const f = e.target.files[0]; if (!f) return;
-        try { photo = await U.resizeImage(f); showPreview(photo); } catch (x) { U.toast(x.message); }
+        const status = (t) => { photoBtn.textContent = t; photoBtn.setAttribute('aria-busy', 'true'); photoBtn.classList.add('busy'); };
+        pending = U.resizeImage(f, 1000, 0.75, status)
+          .then((url) => { photo = url; showPreview(url); })
+          .catch((x) => { preview.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, x.message)); U.toast('Fotoğraf eklenemedi.'); })
+          .finally(() => { pending = null; photoBtn.textContent = photoBtnText; photoBtn.removeAttribute('aria-busy'); photoBtn.classList.remove('busy'); e.target.value = ''; });
       } });
+      const photoBtn = h('label', { for: pid, class: 'btn ghost', role: 'button', tabindex: 0, onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); fileInput.click(); } } }, photoBtnText);
 
       const save = async (next) => {
+        if (pending) await pending; // wait for a photo that is still being converted
         if (!topic) return err(form, 'Konu seç.');
         if (!reason) return err(form, 'Yanlışın nedenini seç.');
         const today = S.today();
@@ -195,7 +203,7 @@
         h('div', { class: 'field' }, h('span', { class: 'label' }, 'Neden yanlış yaptım?'), U.chips(F.REASONS, reason, (v) => { reason = v; }, { label: 'Neden' })),
         field('Kaynak', source),
         h('div', { class: 'field' }, h('span', { class: 'label' }, 'Sorunun fotoğrafı'), fileInput,
-          h('label', { for: pid, class: 'btn ghost', role: 'button', tabindex: 0, onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); fileInput.click(); } } }, '📷 Fotoğraf çek / seç'), preview),
+          photoBtn, preview),
         field('Not', note),
         h('div', { class: 'row end' },
           !existing && index < count && h('button', { type: 'button', class: 'btn ghost', onclick: () => save(true) }, 'Kaydet, sonraki'),
