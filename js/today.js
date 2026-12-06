@@ -31,6 +31,9 @@
     const weekBlocks = st.program[week] || [];
     const todayLogs = st.logs.filter((l) => l.date === today);
     const todaySolved = todayLogs.reduce((a, l) => a + l.solved, 0);
+    const todayTarget = blocks.reduce((a, b) => a + (b.target || 0), 0);
+    const goal = (st.goals || {})[week];
+    const weekSolved = goal ? st.logs.filter((l) => l.date >= week && l.date <= S.addDays(week, 6)).reduce((a, l) => a + l.solved, 0) : 0;
 
     const reviewWeek = App.pendingReview();
     const hasData = st.logs.length + st.errors.length + st.denemeler.length > 0;
@@ -42,7 +45,8 @@
         h('div', {}, h('div', { class: 'kicker' }, `${U.DAYS[wd]}, ${U.fmtDateLong(today)}`),
           h('h1', {}, daysLeft > 0 ? `YKS'ye ${daysLeft} gün` : 'Sınav günü geldi')),
         h('div', { class: 'hero-stats' },
-          h('div', {}, h('b', {}, todaySolved), h('span', {}, 'bugün soru')),
+          h('div', {}, h('b', {}, todayTarget ? `${todaySolved}/${todayTarget}` : todaySolved), h('span', {}, 'bugün soru')),
+          goal && h('div', { class: 'goal-stat' }, h('b', {}, `${weekSolved}/${goal}`), h('span', {}, 'haftalık hedef')),
           h('div', {}, h('b', {}, `${weekBlocks.filter((b) => b.done).length}/${weekBlocks.length}`), h('span', {}, 'haftalık blok'))),
         hasData && h('a', { class: 'hero-link', href: '#/istatistik' }, 'İstatistik →')),
 

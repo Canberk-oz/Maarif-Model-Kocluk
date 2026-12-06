@@ -29,7 +29,8 @@
     });
 
     const planned = blocks.length, done = blocks.filter((b) => b.done).length;
-    const targetQ = blocks.reduce((a, b) => a + (b.target || 0), 0);
+    const goal = (st.goals || {})[week];
+    const targetQ = goal || blocks.reduce((a, b) => a + (b.target || 0), 0);
     const weekEnd = S.addDays(week, 6);
     const solved = st.logs.filter((l) => l.date >= week && l.date <= weekEnd).reduce((a, l) => a + l.solved, 0);
 
@@ -41,7 +42,7 @@
         h('button', { class: 'icon-btn', 'aria-label': 'Sonraki hafta', onclick: () => { ui.week = S.addDays(week, 7); App.render(); } }, '›')),
       h('div', { class: 'summary' },
         h('div', {}, h('b', {}, `${done}/${planned}`), h('span', {}, 'blok tamam')),
-        h('div', {}, h('b', {}, `${solved}${targetQ ? '/' + targetQ : ''}`), h('span', {}, 'soru (yapılan/hedef)'))),
+        h('div', {}, h('b', {}, `${solved}${targetQ ? '/' + targetQ : ''}`), h('span', {}, goal ? 'soru / haftalık hedef' : 'soru (yapılan/hedef)'))),
       !blocks.length && h('div', { class: 'empty' },
         h('p', {}, 'Bu hafta boş. "Hazırla" konu durumuna, açık hatalarına ve ayırdığın süreye göre bir taslak çıkarır; ya da her güne kendin ekle.'),
         h('div', { class: 'row center wrap' },

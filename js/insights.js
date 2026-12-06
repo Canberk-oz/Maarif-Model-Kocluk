@@ -9,7 +9,7 @@
   // meter list: one bar per row, each against its own whole
   const meters = (rows, max) => h('ul', { class: 'hbars' }, rows.map((r) => h('li', { title: r.title || '' },
     h('span', { class: 'hb-label' }, r.label, r.sub && h('span', { class: 'hb-sub' }, r.sub)),
-    h('span', { class: 'hb-track', role: 'img', 'aria-label': `${r.label}: ${r.text}` }, h('span', { class: 'hb', style: { width: `${Math.max(0, Math.min(100, (100 * r.value) / (max || 1)))}%` } })),
+    h('span', { class: 'hb-track', role: 'img', 'aria-label': `${r.label}: ${r.text}` }, h('span', { class: 'hb', style: { width: `${Math.max(0, Math.min(100, (100 * r.value) / (r.max || max || 1)))}%` } })),
     h('span', { class: 'hb-val' }, r.text))));
 
   Screens.istatistik = () => {
@@ -39,7 +39,7 @@
     const weekData = weeks.map((w) => {
       let v = 0;
       for (let d = 0; d < 7; d++) v += perDay[S.addDays(w, d)] || 0;
-      const target = (st.program[w] || []).reduce((a, b) => a + (b.target || 0), 0);
+      const target = (st.goals || {})[w] || (st.program[w] || []).reduce((a, b) => a + (b.target || 0), 0);
       return { label: U.fmtDate(w).split(' ')[0], full: `${U.fmtDate(w)} haftası`, value: v, target };
     });
     const maxIdx = weekData.reduce((m, d, i) => (d.value > weekData[m].value ? i : m), 0);
@@ -76,6 +76,15 @@
     // time, only if minutes were logged
     const minutesIn = (a, b) => st.logs.filter((l) => l.date >= a && l.date <= b).reduce((x, l) => x + (+l.minutes || 0), 0);
     const minWeek = minutesIn(thisWeek, today), min4 = minutesIn(S.addDays(thisWeek, -21), today);
+    // goals: going ahead of school, per subject
+    const prefs = P.prefs(st.settings.plan);
+    const grade = st.settings.grade || 11;
+    const aheads = U.subjects.filter((s) => prefs.subjects.includes(s.id)).map((s) => {
+      const aim = P.aim(prefs, s.id, today);
+      if (!aim.onden) return null;
+      const p = P.aheadProgress({ state: st, subject: s, grade, aim, today });
+      return p.total ? { s, aim, p } : null;
+    }).filter(Boolean);
     const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60 ? (m % 60) + ' dk' : ''}` : `${m} dk`);
 
     return h('section', { class: 'insights' },
@@ -93,8 +102,22 @@
 
       h('section', { class: 'card' },
         h('h2', {}, 'Haftalık soru'),
-        h('p', { class: 'meta' }, 'Son 12 hafta. Çizgi, o haftanın programındaki soru hedefi.'),
+        h('p', { class: 'meta' }, 'Son 12 hafta. Çizgi, o haftanın soru hedefi.'),
         Charts.columns({ label: 'Haftalık çözülen soru', data: weekData, mark: [...new Set([maxIdx, weekData.length - 1])] })),
+
+      aheads.length > 0 && h('section', { class: 'card' },
+        h('h2', {}, 'Hedefler'),
+        h('p', { class: 'meta' }, `Okulun önüne geçtiğin dersler: ${grade}. sınıf konularından okulda işlenen ya da senin başladığın.`),
+        meters(aheads.map(({ s, aim, p }) => {
+          const late = aim.until && (!p.finish || p.finish > aim.until);
+          return {
+            label: U.SUBJECT_SHORT[s.id] || s.name,
+            sub: p.left
+              ? `${aim.until ? `${P.fmtDay(aim.until)} için haftada ${p.needPerWeek} yeni konu gerekli · ` : ''}son 4 hafta: haftada ${U.fmtNet(p.rate)}${p.finish ? ` · bu hızla ${U.fmtDate(p.finish)}` : ''}${late ? ' · geride' : ''}`
+              : `${grade}. sınıf tamam`,
+            value: p.done, max: p.total, text: `${p.done}/${p.total}`,
+          };
+        }))),
 
       h('section', { class: 'card' },
         h('div', { class: 'row between wrap' }, h('h2', {}, 'Derslere göre doğruluk'),

@@ -182,25 +182,58 @@ assert.ok(unitTopics >= 2, 'unit topics marked');
 await go('program');
 await page.getByRole('button', { name: 'Sonraki hafta' }).click();
 await page.getByRole('button', { name: 'Hazırla', exact: true }).click();
+// first time: "Hedefin ne?" per subject
+await sheet().getByText('Hedefin ne?').waitFor();
+const matAim = sheet().locator('.aim-card', { hasText: 'Matematik' });
+await matAim.getByText(/Okul: 5\/15 konu/).waitFor(); // estimated from the date
+await matAim.getByLabel('Okulun önüne geç').check();
+await matAim.getByLabel('Matematik: 11. sınıfı bitirme tarihi').fill('2027-03-01');
+await sheet().getByText('Pekiştirme ↔ önden gitme dengesi').waitFor();
+await shot('10-hazirla-hedef');
 await sheet().getByLabel('Pazartesi dakika').fill('90');
 await sheet().getByRole('button', { name: 'Taslağı oluştur' }).click();
 await sheet().getByText('Okulda işlendi, henüz soru çözülmedi').first().waitFor();
+// pick a topic for this week, and set the question goal
+await sheet().getByRole('button', { name: '+ Konu seç' }).click();
+const picker = page.getByRole('dialog', { name: 'Bu hafta mutlaka olsun' });
+await picker.getByLabel('Konu ara').fill('Manyetik Alan ve Manyetik Kuvvet');
+await picker.locator('.pick-item').first().click();
+await sheet().locator('.chip.pin', { hasText: 'Manyetik Alan' }).waitFor();
+await sheet().getByLabel('Haftalık soru hedefi').fill('300');
+await sheet().getByLabel('Haftalık soru hedefi').press('Tab');
+await sheet().getByText('Senin hedefin').waitFor();
+assert.match(await sheet().locator('.aims-sum').textContent(), /Matematik · Pekiştir \+ Önden git · Okul 5\/15 \(tahmin\).*1 Mar için haftada \d yeni konu/);
 await shot('11-hazirla-draft');
 const addBtn = sheet().getByRole('button', { name: /^Programa ekle \(\d+ blok\)$/ });
 const nBefore = +(await addBtn.textContent()).match(/\d+/)[0];
-await sheet().getByRole('button', { name: 'Çıkar' }).first().click();
-assert.equal(+(await addBtn.textContent()).match(/\d+/)[0], nBefore - 1);
 await addBtn.click();
 st = await state();
 const next = st.program['2026-12-14'];
-assert.equal(next.length, nBefore - 1);
+assert.equal(next.length, nBefore);
 assert.ok(next.every((b) => b.auto && b.why));
 assert.equal(st.settings.plan.minutes[0], 90);
+assert.equal(st.settings.plan.aims.mat.onden, true);
+assert.equal(st.settings.plan.aims.mat.until, '2027-03-01');
+assert.equal(st.goals['2026-12-14'], 300);
 assert.ok(next.filter((b) => b.day === 0).reduce((a, b) => a + b.minutes, 0) <= 90);
 assert.ok(next.some((b) => b.kind === 'deneme' && b.day === 6));
+const sumT = next.reduce((a, b) => a + (b.target || 0), 0);
+assert.ok(Math.abs(sumT - 300) <= 30, `block targets ${sumT}`);
+const grades = Object.fromEntries((await page.evaluate(() => window.CURRICULUM.subjects.flatMap((s) => s.units.flatMap((u) => u.topics.map((t) => [t.id, u.grade]))))));
+assert.ok(next.every((b) => !b.topicId || grades[b.topicId] === 0 || grades[b.topicId] >= 11), 'no 9th/10th grade topic');
+const pick = next.filter((b) => b.topicId === 'fiz-11-2-2');
+assert.deepEqual(pick.map((b) => b.kind), ['konu', 'soru']);
+assert.ok(pick[1].day > pick[0].day && /Senin seçimin/.test(pick[0].why));
+const matKonu = next.filter((b) => b.kind === 'konu' && b.topicId.startsWith('mat-'));
+assert.ok(matKonu.length >= 1, 'going ahead in maths');
+for (const k of matKonu) {
+  const q = next.find((b) => b.kind === 'soru' && b.topicId === k.topicId);
+  assert.ok(q && q.day - k.day >= 1 && q.day - k.day <= 2, 'question block 1-2 days after the topic block');
+}
 await page.locator('.why').first().waitFor();
+assert.match(await page.locator('.summary').first().textContent(), /0\/300soru \/ haftalık hedef/);
 await shot('12-program-hazirla');
-step(`Hazırla planned next week (${next.length} blocks, each with a reason)`);
+step(`Hazırla planned next week from the goals (${next.length} blocks, ${matKonu.length} new maths topic(s), goal 300)`);
 
 // 6c. weekly review of this week, with a note, leading into next week's plan
 await page.getByRole('button', { name: 'Bu hafta' }).click();
@@ -225,7 +258,9 @@ assert.deepEqual(await page.locator('.summary.four b').allTextContents(), ['1', 
 assert.equal(await page.locator('svg.heat rect').count(), 7 * 11 + 2); // 11 full weeks + Mon, Tue
 await page.locator('svg.heat rect.h1').first().waitFor();
 await page.locator('svg.chart .col').first().waitFor();
-assert.match(await page.locator('.hbars').first().textContent(), /Mat.*20 soru.*%75/);
+assert.match(await page.locator('section.card', { hasText: 'Derslere göre doğruluk' }).locator('.hbars').textContent(), /Mat.*20 soru.*%75/);
+// goals: maths going ahead, 5 of 15 topics (school estimate), deadline 1 Mar
+assert.match(await page.locator('section.card', { hasText: 'Hedefler' }).textContent(), /Mat1 Mar için haftada \d yeni konu gerekli.*5\/15/);
 await shot('14-istatistik');
 step('statistics: streak, heatmap, weekly columns, accuracy');
 

@@ -125,7 +125,8 @@
     const out = {
       week, end,
       blocks: { planned: blocks.length, done: blocks.filter((b) => b.done).length },
-      target: blocks.reduce((a, b) => a + (b.target || 0), 0),
+      target: (state.goals || {})[week] || blocks.reduce((a, b) => a + (b.target || 0), 0),
+      goal: (state.goals || {})[week] || null,
       solved: sum(logs, 'solved'), correct: sum(logs, 'correct'), wrong: sum(logs, 'wrong'), minutes: sum(logs, 'minutes'),
       perDay: Array.from({ length: 7 }, (_, i) => sum(logs.filter((l) => l.date === S.addDays(week, i)), 'solved')),
     };

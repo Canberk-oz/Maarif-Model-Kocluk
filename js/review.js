@@ -36,6 +36,10 @@
           tile(`${w.solved}${w.target ? '/' + w.target : ''}`, 'soru / hedef'),
           tile(w.accuracy == null ? '—' : `%${w.accuracy}`, 'doğru'),
           tile(`${w.daysStudied}/7`, 'gün çalıştın')),
+        w.goal && h('p', { class: 'goal-line' }, (() => {
+          const next = P.suggestGoal(st, S.addDays(week, 7));
+          return `Haftalık hedefin %${Math.round((100 * w.solved) / w.goal)}'i → gelecek hafta önerilen hedef ${next.goal} soru`;
+        })()),
 
         h('section', { class: 'card' },
           h('h3', {}, 'Günlere göre çözülen soru'),

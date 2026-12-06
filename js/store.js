@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const KEY = 'koc.v1';
-  const SCHEMA = 2; // 2: settings.plan (Hazırla preferences), reviews
+  const SCHEMA = 3; // 2: settings.plan (Hazırla preferences), reviews; 3: goals, plan aims
 
   const defaults = () => ({
     schemaVersion: SCHEMA,
@@ -13,6 +13,7 @@
     errors: [],
     denemeler: [],
     reviews: {}, // weekISO -> { note, created }
+    goals: {}, // weekISO -> weekly question goal
   });
 
   function migrate(st) {
@@ -20,6 +21,7 @@
     const d = defaults();
     for (const k of Object.keys(d)) if (st[k] == null) st[k] = d[k];
     st.settings = Object.assign(d.settings, st.settings);
+    st.settings.plan = P.prefs(st.settings.plan); // fills aims / split added in schema 3
     st.schemaVersion = SCHEMA;
     return st;
   }

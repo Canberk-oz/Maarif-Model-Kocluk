@@ -127,6 +127,9 @@ test('week summary: counts, subjects vs last week, errors, mock exams, status ch
   assert.deepEqual(w.topWrong, [{ topicId: 'fiz-b', wrong: 6 }, { topicId: 'mat-a', wrong: 3 }]);
   assert.equal(w.empty, false);
   assert.equal(S.weekSummary({ program: {}, logs: [], errors: [], denemeler: [] }, W, EXAM, sub).empty, true);
+  // a weekly question goal replaces the sum of block targets
+  const g = S.weekSummary({ ...state, goals: { [W]: 300 } }, W, EXAM, sub);
+  assert.deepEqual([g.target, g.goal], [300, 300]);
 });
 
 test('stateAt: errors closed later count as open then', () => {
