@@ -1,0 +1,165 @@
+// End-to-end smoke test in headless Chromium (phone viewport, file://).
+// Run: node tests/smoke.mjs [screenshot-dir]
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { readFileSync, mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import zlib from 'node:zlib';
+
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+const url = 'file://' + fileURLToPath(new URL('../index.html', import.meta.url));
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+
+// a small valid PNG for the photo upload
+function png(w = 40, h = 30) {
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw[y * (w * 3 + 1) + 1 + x * 3] = 200;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+const step = (msg) => console.log('ok -', msg);
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, acceptDownloads: true });
+const page = await ctx.newPage();
+const problems = [];
+page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+page.on('pageerror', (e) => problems.push(e.message));
+const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
+const sheet = () => page.locator('.sheet').last();
+const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('koc.v1')));
+const go = async (route) => { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await page.waitForTimeout(50); };
+
+await page.clock.install({ time: new Date('2026-12-07T10:00:00') }); // a Monday
+await page.goto(url + '#/program');
+
+// 1. weekly program: add a block for Monday
+await page.getByRole('button', { name: 'Pazartesi gününe ekle' }).click();
+await sheet().getByRole('radio', { name: 'Mat', exact: true }).click();
+await sheet().getByPlaceholder('Konu ara…').fill('fonksiyonların türevi');
+await sheet().locator('.pick-item').first().click();
+await sheet().getByPlaceholder('ör. 30').fill('20');
+await shot('01-program-block-form');
+await sheet().getByRole('button', { name: 'Ekle', exact: true }).click();
+assert.equal((await state()).program['2026-12-07'].length, 1);
+step('program block added');
+
+// 2. today: complete the block with a quick log
+await go('bugun');
+await page.getByRole('button', { name: 'Yaptım' }).click();
+assert.equal(await sheet().getByLabel('Çözülen').inputValue(), '20');
+await sheet().getByLabel('Doğru').fill('15');
+await sheet().getByLabel('Yanlış').fill('5');
+await shot('02-quick-log');
+await sheet().getByRole('button', { name: 'Kaydet' }).click();
+let st = await state();
+assert.equal(st.logs.length, 1);
+assert.deepEqual([st.logs[0].solved, st.logs[0].correct, st.logs[0].wrong], [20, 15, 5]);
+assert.equal(st.program['2026-12-07'][0].done, true);
+step('block completed with log 20/15/5');
+
+// 3. add a wrong answer to the error notebook, with a photo
+await page.getByRole('button', { name: '5 yanlışı deftere ekle' }).click();
+await sheet().getByRole('radio', { name: 'İşlem hatası' }).click();
+await sheet().locator('input[type=file]').setInputFiles({ name: 'soru.png', mimeType: 'image/png', buffer: png() });
+await sheet().locator('.photo-preview img').waitFor();
+await sheet().getByPlaceholder('Kitap, sayfa, soru no').fill('Test kitabı s.12 no.4');
+await shot('03-error-form');
+await sheet().getByRole('button', { name: 'Kaydet', exact: true }).click();
+await page.getByText('Hata defterine eklendi').waitFor();
+st = await state();
+assert.equal(st.errors.length, 1);
+assert.equal(st.errors[0].due, '2026-12-08');
+assert.equal(st.errors[0].hasPhoto, true);
+step('error saved with photo, due tomorrow');
+
+// 4. next day: the error is due; solve it
+await page.clock.setFixedTime(new Date('2026-12-08T09:00:00'));
+await go('hatalar');
+assert.equal(await page.locator('.nav .badge').textContent(), '1');
+await page.locator('.error-card .thumb').waitFor();
+assert.match(await page.locator('.error-card .thumb').getAttribute('src'), /^data:image\/jpeg/);
+await shot('04-errors-due');
+await page.getByRole('button', { name: '✓ Çözdüm' }).click();
+st = await state();
+assert.equal(st.errors[0].due, '2026-12-11');
+step('due error re-solved, next due in 3 days');
+
+// 5. mock exam with mistakes tagged to topics
+await go('denemeler');
+await page.getByRole('button', { name: '+ Yeni deneme' }).click();
+await sheet().getByPlaceholder('ör. 3D Yayınları TYT-4').fill('Deneme TYT-1');
+await sheet().getByLabel('Türkçe doğru').fill('30');
+await sheet().getByLabel('Türkçe yanlış').fill('6');
+await sheet().getByLabel('Temel Matematik doğru').fill('20');
+await sheet().getByLabel('Temel Matematik yanlış').fill('8');
+await sheet().getByLabel('Fizik doğru').fill('5');
+await sheet().getByLabel('Fizik yanlış').fill('2');
+assert.match(await sheet().locator('.total-net').textContent(), /51/);
+await shot('05-deneme-form');
+await sheet().getByRole('button', { name: 'Kaydet ve yanlışları işle' }).click();
+await sheet().getByText('Yanlışları konulara işle').first().waitFor().catch(() => {});
+const matRow = sheet().locator('.tag-row', { hasText: 'Temel Matematik' });
+await matRow.getByRole('button', { name: '+ İşle' }).click();
+await sheet().getByPlaceholder('Konu ara…').fill('logaritmik fonksiyonlar');
+await sheet().locator('.pick-item').first().click();
+await sheet().getByRole('radio', { name: 'Bilgi eksiği' }).click();
+await sheet().getByRole('button', { name: 'Kaydet', exact: true }).click();
+await page.locator('.tag-row', { hasText: 'Temel Matematik' }).getByText('1/8 yanlış işlendi').waitFor();
+await shot('06-deneme-tag');
+await page.getByRole('button', { name: 'Şimdilik bu kadar' }).click();
+st = await state();
+assert.equal(st.denemeler.length, 1);
+assert.equal(st.denemeler[0].errorIds.length, 1);
+assert.match(await page.locator('.deneme-card .big-net').textContent(), /^51/);
+await page.getByRole('heading', { name: 'Net kaybı nereden?' }).waitFor();
+await shot('07-denemeler');
+step('mock exam saved (51 net), one mistake tagged, loss panel shown');
+
+// 6. topic map reflects the logs
+await go('konular');
+await page.getByRole('radio', { name: 'Mat', exact: true }).click();
+await page.getByRole('radio', { name: '12.', exact: true }).click();
+const row = page.locator('.topic-row', { hasText: 'Fonksiyonların Türevi' });
+assert.match(await row.textContent(), /20 · %75/);
+assert.equal(await row.locator('.sdot').getAttribute('aria-label'), 'Öğreniliyor');
+await shot('08-konular');
+await row.click();
+await sheet().getByText('20 soru · %75 doğru').waitFor();
+await shot('09-topic-detail');
+await sheet().getByRole('button', { name: 'Kapat' }).click();
+step('topic map shows 20 questions, 75%, status Öğreniliyor');
+
+// 7. backup: export -> delete everything -> import -> identical
+await go('bugun');
+await shot('10-today');
+const before = await state();
+await page.getByRole('button', { name: 'Ayarlar ve yedek' }).click();
+const [download] = await Promise.all([page.waitForEvent('download'), sheet().getByRole('button', { name: 'Yedek al (dosya indir)' }).click()]);
+const backupPath = await download.path();
+const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
+assert.equal(Object.keys(backup.photos).length, 1);
+await sheet().getByRole('button', { name: 'Tüm verileri sil' }).click();
+await sheet().getByRole('button', { name: 'Devam' }).click();
+await sheet().getByRole('button', { name: 'Her şeyi sil' }).click();
+await page.getByText('Tüm veriler silindi.').waitFor();
+st = await state();
+assert.equal(st.logs.length + st.errors.length + st.denemeler.length, 0);
+assert.equal(await page.evaluate(async () => Object.keys(await Store.allPhotos()).length), 0);
+await page.getByRole('button', { name: 'Ayarlar ve yedek' }).click();
+await sheet().locator('#import-in').setInputFiles(backupPath);
+await sheet().getByRole('button', { name: 'Yükle', exact: true }).click();
+await page.getByText('Yedek geri yüklendi.').waitFor();
+const after = await state();
+assert.deepEqual({ ...after, settings: { ...after.settings, lastBackup: null } }, { ...before, settings: { ...before.settings, lastBackup: null } });
+assert.equal(await page.evaluate(async () => Object.keys(await Store.allPhotos()).length), 1);
+step('export, delete all, import: state and photo restored');
+
+assert.deepEqual(problems, [], 'console errors: ' + problems.join('\n'));
+step('no console errors');
+await browser.close();
+console.log('\nsmoke test passed');

@@ -1,0 +1,94 @@
+// App shell: router, header, bottom navigation, quick-log button, settings.
+(function () {
+  'use strict';
+  const h = U.h;
+  const App = (window.App = window.App || {});
+  App.ui = {};
+  window.Screens = window.Screens || {};
+
+  const ROUTES = [
+    ['bugun', 'Bugün', '◎'],
+    ['program', 'Program', '▦'],
+    ['konular', 'Konular', '☰'],
+    ['hatalar', 'Hatalar', '✎'],
+    ['denemeler', 'Denemeler', '↗'],
+  ];
+  const current = () => {
+    const r = (location.hash.match(/^#\/(\w+)/) || [])[1];
+    return ROUTES.some((x) => x[0] === r) ? r : 'bugun';
+  };
+
+  App.render = () => {
+    const route = current();
+    const main = document.getElementById('main');
+    const scroll = window.scrollY;
+    const sameRoute = main.dataset.route === route;
+    let view;
+    try {
+      view = Screens[route]();
+    } catch (e) {
+      console.error(e);
+      view = h('p', { class: 'form-error' }, 'Bu ekran açılırken bir hata oluştu: ' + e.message);
+    }
+    main.replaceChildren(view);
+    main.dataset.route = route;
+    if (sameRoute) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
+    document.querySelectorAll('.nav a').forEach((a) => a.setAttribute('aria-current', a.dataset.route === route ? 'page' : 'false'));
+    const due = Store.state.errors.filter((e) => S.isDue(e, S.today())).length;
+    const badge = document.querySelector('.nav a[data-route="hatalar"] .badge');
+    badge.textContent = due || ''; badge.hidden = !due;
+    document.title = `${ROUTES.find((x) => x[0] === route)[1]} · Çalışma Koçu`;
+  };
+
+  App.openSettings = () => {
+    U.sheet('Ayarlar', (close) => {
+      const st = Store.state;
+      const exam = h('input', { type: 'date', value: st.settings.examDate, onchange: (e) => { if (e.target.value) Store.update((s) => { s.settings.examDate = e.target.value; }); } });
+      const grade = h('select', { onchange: (e) => Store.update((s) => { s.settings.grade = +e.target.value; }) },
+        [9, 10, 11, 12].map((g) => h('option', { value: g, selected: st.settings.grade === g ? true : null }, `${g}. sınıf`)));
+      const file = h('input', { type: 'file', accept: 'application/json,.json', class: 'visually-hidden', id: 'import-in', onchange: async (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        try {
+          const data = Store.parseBackup(await f.text());
+          const n = (data.state.logs || []).length;
+          if (!(await U.confirm(`Yedek (${(data.exportedAt || '').slice(0, 10)}, ${n} soru kaydı) yüklensin mi? Bu telefondaki mevcut veriler silinip yedekteki veriler gelecek.`, 'Yükle', true))) return;
+          await Store.importData(data);
+          close(); U.toast('Yedek geri yüklendi.');
+        } catch (x) { U.toast('Yüklenemedi: ' + x.message); }
+        e.target.value = '';
+      } });
+      return h('div', { class: 'form' },
+        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınav tarihi'), exam,
+          h('span', { class: 'hint' }, 'YKS 2028 tarihi henüz açıklanmadı; varsayılan tahmini bir tarih. Açıklanınca buradan güncelle.')),
+        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınıfım'), grade),
+        h('h3', {}, 'Yedek'),
+        h('p', { class: 'meta' }, `Verilerin yalnızca bu telefonun tarayıcısında saklanır, hiçbir sunucuya gönderilmez. Tarayıcı verilerini silersen ya da telefon değiştirirsen kaybolur; düzenli yedek al. ${st.settings.lastBackup ? 'Son yedek: ' + U.fmtDateLong(st.settings.lastBackup) + '.' : 'Henüz yedek alınmadı.'}`),
+        h('div', { class: 'row wrap' },
+          h('button', { class: 'btn primary', onclick: () => Store.exportData() }, 'Yedek al (dosya indir)'),
+          file, h('label', { for: 'import-in', class: 'btn ghost', role: 'button', tabindex: 0, onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); file.click(); } } }, 'Yedeği geri yükle')),
+        h('h3', {}, 'Sınav yapısı'),
+        h('p', { class: 'meta' }, window.EXAM.statusNote, ' Konular: ', window.CURRICULUM.note),
+        h('h3', {}, 'Tehlikeli bölge'),
+        h('button', { class: 'btn danger ghost', onclick: async () => {
+          if (!(await U.confirm('Bütün kayıtların (soru, program, hata defteri, denemeler) silinecek. Önce yedek almanı öneririm.', 'Devam', true))) return;
+          if (!(await U.confirm('Gerçekten her şey silinsin mi? Bu geri alınamaz.', 'Her şeyi sil', true))) return;
+          await Store.resetAll(); close(); U.toast('Tüm veriler silindi.');
+        } }, 'Tüm verileri sil'));
+    }, { noAutofocus: true });
+  };
+
+  App.start = () => {
+    document.getElementById('nav').replaceChildren(...ROUTES.map(([id, label, icon]) =>
+      h('a', { href: `#/${id}`, 'data-route': id }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, icon), h('span', {}, label),
+        id === 'hatalar' ? h('span', { class: 'badge', hidden: true, 'aria-label': 'bugün tekrar' }) : null)));
+    document.getElementById('settings-btn').addEventListener('click', App.openSettings);
+    document.getElementById('fab').addEventListener('click', () => F.openLog());
+    window.addEventListener('hashchange', App.render);
+    Store.onChange(App.render);
+    // re-render when the day changes while the app stays open
+    let day = S.today();
+    setInterval(() => { if (S.today() !== day) { day = S.today(); App.render(); } }, 60000);
+    App.render();
+  };
+  document.addEventListener('DOMContentLoaded', App.start);
+})();
