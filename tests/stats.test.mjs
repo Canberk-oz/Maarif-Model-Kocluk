@@ -92,4 +92,47 @@ test('mock exam mistakes count as wrong answers on their topic', () => {
   assert.deepEqual([st.solved, st.wrong, st.openErrors], [1, 1, 1]);
 });
 
+test('week summary: counts, subjects vs last week, errors, mock exams, status changes', () => {
+  const W = '2027-03-01'; // Monday
+  const sub = (id) => (id ? id.split('-')[0] : undefined);
+  const state = {
+    program: { [W]: [{ day: 0, kind: 'soru', target: 30, done: true }, { day: 2, kind: 'soru', target: 20 }, { day: 6, kind: 'deneme' }] },
+    logs: [
+      { topicId: 'mat-a', date: '2027-02-25', solved: 20, correct: 10, wrong: 10 }, // last week
+      { topicId: 'mat-a', date: '2027-03-01', solved: 30, correct: 27, wrong: 3 },
+      { topicId: 'fiz-b', date: '2027-03-03', solved: 10, correct: 5, wrong: 5, minutes: 20 },
+      { topicId: 'mat-a', date: '2027-03-08', solved: 99, correct: 99, wrong: 0 }, // next week
+    ],
+    errors: [
+      { id: 'e1', topicId: 'fiz-b', created: '2027-02-20', status: 'bitti', closed: '2027-03-04', attempts: [{ date: '2027-02-21', ok: true }, { date: '2027-03-04', ok: true }] },
+      { id: 'e2', topicId: 'mat-a', created: '2027-03-02', status: 'acik', attempts: [{ date: '2027-03-03', ok: false }] },
+      { id: 'e3', topicId: 'fiz-b', created: '2027-03-07', status: 'acik', origin: 'deneme', attempts: [] },
+    ],
+    denemeler: [
+      { id: 'd1', date: '2027-02-21', session: 'tyt', entries: { 'tyt-mat': { correct: 20, wrong: 4 } } },
+      { id: 'd2', date: '2027-03-07', session: 'tyt', name: 'X', entries: { 'tyt-mat': { correct: 24, wrong: 4 } } },
+    ],
+  };
+  const w = S.weekSummary(state, W, EXAM, sub);
+  assert.deepEqual(w.blocks, { planned: 3, done: 1 });
+  assert.equal(w.target, 50);
+  assert.deepEqual([w.solved, w.correct, w.accuracy, w.minutes, w.daysStudied], [40, 32, 80, 20, 2]);
+  assert.deepEqual(w.perDay, [30, 0, 10, 0, 0, 0, 0]);
+  assert.deepEqual(w.subjects.map((x) => [x.id, x.solved, x.prevSolved]), [['mat', 30, 20], ['fiz', 10, 0]]);
+  assert.deepEqual(w.errors, { added: 2, solved: 1, failed: 1, closed: 1 });
+  assert.deepEqual(w.denemeler.map((d) => [d.id, d.net, d.delta]), [['d2', 23, 4]]);
+  // mat-a: 20 @50% before (Öğreniliyor) -> 50 @74% after (Pekişiyor), though an error is open
+  assert.deepEqual(w.statusUp, [{ topicId: 'mat-a', from: 'ogreniliyor', to: 'pekisiyor' }]);
+  assert.equal(w.started, 1); // fiz-b
+  assert.deepEqual(w.topWrong, [{ topicId: 'fiz-b', wrong: 6 }, { topicId: 'mat-a', wrong: 3 }]);
+  assert.equal(w.empty, false);
+  assert.equal(S.weekSummary({ program: {}, logs: [], errors: [], denemeler: [] }, W, EXAM, sub).empty, true);
+});
+
+test('stateAt: errors closed later count as open then', () => {
+  const st = S.stateAt({ logs: [{ date: '2027-01-02' }, { date: '2027-01-05' }], errors: [{ created: '2027-01-01', status: 'bitti', closed: '2027-01-09' }, { created: '2027-01-06' }] }, '2027-01-05');
+  assert.equal(st.logs.length, 1);
+  assert.deepEqual(st.errors.map((e) => e.status), ['acik']);
+});
+
 console.log(`\n${n} tests passed`);

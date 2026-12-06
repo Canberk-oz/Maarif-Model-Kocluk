@@ -25,7 +25,7 @@ function png(w = 40, h = 30) {
 
 const step = (msg) => console.log('ok -', msg);
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, acceptDownloads: true });
+const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, acceptDownloads: true, reducedMotion: 'reduce' });
 const page = await ctx.newPage();
 const problems = [];
 page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
@@ -163,6 +163,22 @@ assert.ok(next.some((b) => b.kind === 'deneme' && b.day === 6));
 await page.locator('.why').first().waitFor();
 await shot('12-program-hazirla');
 step(`Hazırla planned next week (${next.length} blocks, each with a reason)`);
+
+// 6c. weekly review of this week, with a note, leading into next week's plan
+await page.getByRole('button', { name: 'Bu hafta' }).click();
+await page.getByRole('button', { name: 'Haftanın özeti' }).click();
+const tiles = await sheet().locator('.summary.four b').allTextContents();
+assert.deepEqual(tiles, ['1/1', '20/20', '%75', '1/7']);
+await sheet().locator('svg.chart .col').first().waitFor();
+assert.match(await sheet().locator('.review').textContent(), /2 yeni hata · 1 tekrar çözüldü/);
+await sheet().getByLabel('Gelecek hafta neyi farklı yapacağım?').fill('Fiziği sabaha al.');
+await shot('13-review');
+await sheet().getByRole('button', { name: 'Gelecek haftayı hazırla' }).click();
+await page.getByRole('dialog', { name: '14 Ara haftasını hazırla' }).waitFor();
+await sheet().getByRole('button', { name: 'Kapat' }).click();
+st = await state();
+assert.equal(st.reviews['2026-12-07'].note, 'Fiziği sabaha al.');
+step('weekly review shows the week and saves a note');
 
 // 7. backup: export -> delete everything -> import -> identical
 await go('bugun');

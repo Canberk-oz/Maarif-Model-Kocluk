@@ -295,3 +295,34 @@ details.more[open] > summary { margin-bottom: 8px; }
 .draft-actions { display: flex; gap: 2px; align-self: center; }
 .sticky-actions { position: sticky; bottom: 0; background: var(--surface); padding: 10px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; }
 .unit-school { margin: 4px 14px 8px; font-size: .9rem; }
+
+/* charts shared (js/charts.js) */
+:root { --heat-0: #e8ecf1; --heat-1: #c6dbf3; --heat-2: #8fb8e6; --heat-3: #4f8fd6; --heat-4: #1d4f91; }
+@media (prefers-color-scheme: dark) {
+  :root { --heat-0: #222c37; --heat-1: #24425f; --heat-2: #2f5c8f; --heat-3: #5f9be0; --heat-4: #b5d3f7; }
+}
+.chart-wrap { position: relative; }
+.chart .base { stroke: var(--ink-3); stroke-width: 1; }
+.chart .col { fill: var(--chart-line); }
+.chart .target { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.chart rect.hit:hover, .chart rect.hit:focus { fill: var(--ink); fill-opacity: .06; }
+.chart-key { font-size: .8rem; color: var(--ink-2); margin-top: 4px; }
+.key-col { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--chart-line); vertical-align: -1px; }
+.key-target { display: inline-block; width: 14px; height: 2px; background: var(--ink); vertical-align: 3px; margin-left: 10px; }
+.heat .h0 { fill: var(--heat-0); } .heat .h1 { fill: var(--heat-1); } .heat .h2 { fill: var(--heat-2); }
+.heat .h3 { fill: var(--heat-3); } .heat .h4 { fill: var(--heat-4); }
+.heat rect { cursor: pointer; }
+.heat rect:hover { stroke: var(--ink); stroke-width: 1; }
+.heat rect.today { stroke: var(--ink); stroke-width: 1.5; }
+.heat-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: .78rem; color: var(--ink-2); margin-top: 6px; }
+.heat-legend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.sw.h0 { background: var(--heat-0); } .sw.h1 { background: var(--heat-1); } .sw.h2 { background: var(--heat-2); }
+.sw.h3 { background: var(--heat-3); } .sw.h4 { background: var(--heat-4); }
+
+/* weekly review */
+.summary.four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px; }
+.summary.four div { display: flex; flex-direction: column; }
+.review .card h3 { margin-top: 0; }
+table.num td:nth-child(n+2), table.num th:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+.review textarea { width: 100%; }
+.loglist .link { text-align: left; padding: 0; }

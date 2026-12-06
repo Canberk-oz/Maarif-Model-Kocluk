@@ -32,6 +32,7 @@
     const todayLogs = st.logs.filter((l) => l.date === today);
     const todaySolved = todayLogs.reduce((a, l) => a + l.solved, 0);
 
+    const reviewWeek = App.pendingReview();
     const hasData = st.logs.length + st.errors.length + st.denemeler.length > 0;
     const lastBackup = st.settings.lastBackup;
     const needBackup = !!hasData && (lastBackup ? S.diffDays(lastBackup, today) >= 7 : S.diffDays(st.settings.createdAt, today) >= 3);
@@ -47,6 +48,10 @@
       needBackup && h('div', { class: 'notice' },
         h('span', {}, lastBackup ? `Son yedek ${U.fmtDate(lastBackup)}. Veriler yalnızca bu telefonda duruyor.` : 'Henüz yedek almadın. Veriler yalnızca bu telefonda duruyor.'),
         h('button', { class: 'btn small', onclick: () => Store.exportData() }, 'Yedek al')),
+
+      reviewWeek && h('div', { class: 'notice' },
+        h('span', {}, reviewWeek === week ? 'Hafta bitiyor: bu haftanın özetine bak, kendine bir not bırak.' : 'Geçen haftanın özeti hazır: ne oldu, neyi değiştireceksin?'),
+        h('button', { class: 'btn small', onclick: () => App.openReview(reviewWeek) }, 'Özete bak')),
 
       h('h2', {}, 'Bugünün programı'),
       blocks.length

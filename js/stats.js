@@ -94,6 +94,81 @@
   };
   S.accuracy = (st) => (st && st.solved ? Math.round((100 * st.correct) / st.solved) : null);
 
+  // ---- history ----
+  // The data as it was at the start of a day: logs/errors before it; errors closed later count as open.
+  S.stateAt = (state, iso) => ({
+    ...state,
+    logs: (state.logs || []).filter((l) => l.date < iso),
+    errors: (state.errors || []).filter((e) => e.created < iso).map((e) => ({ ...e, status: e.status === 'bitti' && e.closed && e.closed < iso ? 'bitti' : 'acik' })),
+  });
+  S.STATUS_RANK = { yok: 0, ogreniliyor: 1, pekisiyor: 2, saglam: 3 };
+
+  // Summary of one week (Monday weekISO). subjectOf(topicId) -> subject id.
+  S.weekSummary = (state, week, exam, subjectOf) => {
+    const end = S.addDays(week, 6);
+    const inWeek = (d) => d && d >= week && d <= end;
+    const prevWeek = S.addDays(week, -7);
+    const inPrev = (d) => d && d >= prevWeek && d < week;
+    const blocks = (state.program || {})[week] || [];
+    const logs = (state.logs || []).filter((l) => inWeek(l.date));
+    const sum = (xs, k) => xs.reduce((a, x) => a + (+x[k] || 0), 0);
+    const out = {
+      week, end,
+      blocks: { planned: blocks.length, done: blocks.filter((b) => b.done).length },
+      target: blocks.reduce((a, b) => a + (b.target || 0), 0),
+      solved: sum(logs, 'solved'), correct: sum(logs, 'correct'), wrong: sum(logs, 'wrong'), minutes: sum(logs, 'minutes'),
+      perDay: Array.from({ length: 7 }, (_, i) => sum(logs.filter((l) => l.date === S.addDays(week, i)), 'solved')),
+    };
+    out.daysStudied = out.perDay.filter((x) => x > 0).length;
+    out.accuracy = out.solved ? Math.round((100 * out.correct) / out.solved) : null;
+
+    // per subject, with last week's numbers
+    const subj = {};
+    const add = (l, key) => {
+      const id = subjectOf(l.topicId); if (!id) return;
+      const x = (subj[id] ||= { id, solved: 0, correct: 0, prevSolved: 0, prevCorrect: 0 });
+      if (key === 'now') { x.solved += +l.solved || 0; x.correct += +l.correct || 0; } else { x.prevSolved += +l.solved || 0; x.prevCorrect += +l.correct || 0; }
+    };
+    logs.forEach((l) => add(l, 'now'));
+    (state.logs || []).filter((l) => inPrev(l.date)).forEach((l) => add(l, 'prev'));
+    out.subjects = Object.values(subj).filter((x) => x.solved || x.prevSolved).sort((a, b) => b.solved - a.solved || b.prevSolved - a.prevSolved);
+
+    // error notebook
+    const errors = state.errors || [];
+    const attempts = errors.flatMap((e) => (e.attempts || []).filter((a) => inWeek(a.date)));
+    out.errors = {
+      added: errors.filter((e) => inWeek(e.created)).length,
+      solved: attempts.filter((a) => a.ok).length,
+      failed: attempts.filter((a) => !a.ok).length,
+      closed: errors.filter((e) => inWeek(e.closed)).length,
+    };
+
+    // mock exams of the week, each against the previous one of the same kind
+    const all = [...(state.denemeler || [])].filter((d) => !d.only).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    out.denemeler = all.map((d, i) => ({ d, i })).filter(({ d }) => inWeek(d.date)).map(({ d, i }) => {
+      const prev = all.slice(0, i).reverse().find((x) => x.session === d.session);
+      const net = S.denemeResult(d, exam).net;
+      return { id: d.id, name: d.name, session: d.session, date: d.date, net, delta: prev ? +(net - S.denemeResult(prev, exam).net).toFixed(2) : null };
+    });
+
+    // topics whose status went up during the week
+    const next = S.addDays(end, 1);
+    const before = S.topicStats(S.stateAt(state, week), week);
+    const after = S.topicStats(S.stateAt(state, next), next);
+    const changes = Object.keys(after).map((id) => ({ topicId: id, from: S.topicStatus(before[id]), to: S.topicStatus(after[id]) }));
+    out.started = changes.filter((x) => x.from === 'yok' && x.to !== 'yok').length;
+    out.statusUp = changes.filter((x) => x.from !== 'yok' && S.STATUS_RANK[x.to] > S.STATUS_RANK[x.from])
+      .sort((a, b) => S.STATUS_RANK[b.to] - S.STATUS_RANK[a.to]);
+
+    // most wrong answers this week (logs + tagged mock-exam mistakes)
+    const wrong = {};
+    logs.forEach((l) => { if (l.topicId && l.wrong) wrong[l.topicId] = (wrong[l.topicId] || 0) + +l.wrong; });
+    errors.filter((e) => e.origin === 'deneme' && e.topicId && inWeek(e.created)).forEach((e) => { wrong[e.topicId] = (wrong[e.topicId] || 0) + 1; });
+    out.topWrong = Object.entries(wrong).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([topicId, n]) => ({ topicId, wrong: n }));
+    out.empty = !out.blocks.planned && !logs.length && !out.errors.added && !attempts.length && !out.denemeler.length;
+    return out;
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = S;
   else root.S = S;
 })(typeof window !== 'undefined' ? window : globalThis);

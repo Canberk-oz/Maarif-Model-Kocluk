@@ -96,8 +96,8 @@
                 }
               });
               close();
-              App.ui.program = { ...(App.ui.program || {}), week };
-              if (location.hash !== '#/program') location.hash = '#/program';
+              (App.ui.program ||= {}).week = week; // mutate: rendered buttons hold this object
+              if (location.hash !== '#/program') location.hash = '#/program'; else App.render();
               U.toast(`${n} blok programa eklendi.`);
             } }, `Programa ekle (${n} blok)`)));
         const body = box.closest('.sheet-body');

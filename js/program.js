@@ -47,8 +47,9 @@
         h('div', { class: 'row center wrap' },
           h('button', { class: 'btn primary', onclick: () => F.openPlan(week) }, 'Hazırla'),
           prevBlocks.length > 0 && h('button', { class: 'btn ghost', onclick: copyPrev }, `Geçen haftayı kopyala (${prevBlocks.length} blok)`))),
-      blocks.length > 0 && week >= S.weekStart(today) && h('div', { class: 'row end' },
-        h('button', { class: 'btn small ghost', onclick: () => F.openPlan(week) }, 'Hazırla: boş zamanları doldur')),
+      (blocks.length > 0 || solved > 0) && h('div', { class: 'row end wrap' },
+        week <= today && h('button', { class: 'btn small ghost', onclick: () => App.openReview(week) }, 'Haftanın özeti'),
+        blocks.length > 0 && week >= S.weekStart(today) && h('button', { class: 'btn small ghost', onclick: () => F.openPlan(week) }, 'Hazırla: boş zamanları doldur')),
       h('div', { class: 'days' }, days),
       blocks.length > 0 && prevBlocks.length > 0 && h('button', { class: 'link', onclick: copyPrev }, 'Geçen haftanın bloklarını da ekle'));
   };
