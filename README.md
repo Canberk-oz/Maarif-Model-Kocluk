@@ -24,6 +24,7 @@ Veriler yalnızca telefonun tarayıcısında saklanır (sunucu yok). **Ayarlar >
 ```bash
 node tests/stats.test.mjs      # hesaplama mantığı
 node tests/smoke.mjs           # uçtan uca (Playwright, telefon görünümü)
+SMOKE_URL=https://canberk-oz.github.io/Maarif-Model-Kocluk/ node tests/smoke.mjs  # yayındaki sitede
 node scripts/validate-data.mjs # konu verisi
 ```
 

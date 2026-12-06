@@ -8,7 +8,8 @@ import zlib from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
-const url = 'file://' + fileURLToPath(new URL('../index.html', import.meta.url));
+// SMOKE_URL lets the same test run against the published site
+const url = process.env.SMOKE_URL || 'file://' + fileURLToPath(new URL('../index.html', import.meta.url));
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
