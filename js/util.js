@@ -25,6 +25,32 @@
   };
   const h = U.h;
 
+  // small line icons (24x24, stroke = currentColor); one definition per icon
+  const ICONS = {
+    sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    book: '<path d="M4 5.5c2.8-1.3 5.5-1.3 8 .6 2.5-1.9 5.2-1.9 8-.6v13c-2.8-1.3-5.5-1.3-8 .6-2.5-1.9-5.2-1.9-8-.6z"/><path d="M12 6.1v13"/>',
+    notebook: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    trend: '<path d="M3.5 17.5l5.5-6 4 3.5 7.5-8.5"/><path d="M15 6.5h5.5V12"/>',
+    chart: '<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    pencil: '<path d="M15.5 4.5l4 4L9 19l-5 1 1-5z"/><path d="M13.5 6.5l4 4"/>',
+    loop: '<path d="M19 8.5A7.5 7.5 0 0 0 5.2 9M5 15.5A7.5 7.5 0 0 0 18.8 15"/><path d="M19 4v4.5h-4.5M5 20v-4.5h4.5"/>',
+    flag: '<path d="M5.5 21V4M5.5 4.5c4-2 7 2 13 0v9c-6 2-9-2-13 0"/>',
+    redo: '<path d="M18.5 9.5A7 7 0 1 0 19 14"/><path d="M19 4.5v5h-5"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    sprout: '<path d="M12 21v-8.5"/><path d="M12 12.5C12 8 8.8 5.5 4 5.8c0 4.5 3.3 6.9 8 6.7z"/><path d="M12 15c0-4 2.8-6.3 7.5-6 0 4-2.9 6.1-7.5 6z"/>',
+  };
+  U.icon = (name) => {
+    const el = document.createElement('span');
+    el.className = 'ico';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
+    return el;
+  };
+
   U.uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   // ---- formatting ----

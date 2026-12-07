@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f3a5f">
+  <meta name="theme-color" content="#eef7f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1912" media="(prefers-color-scheme: dark)">
   <meta name="description" content="YKS 2028 için kişisel çalışma takibi: haftalık program, soru takibi, hata defteri, deneme analizi.">
   <title>Çalışma Koçu</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -13,6 +14,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Çalışma Koçu">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/nunito-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -20,12 +23,12 @@
   <header class="topbar">
     <span class="brand">Çalışma Koçu</span>
     <span class="top-actions">
-      <button id="stats-btn" class="icon-btn" aria-label="İstatistik" title="İstatistik">📊</button>
-      <button id="settings-btn" class="icon-btn" aria-label="Ayarlar ve yedek" title="Ayarlar ve yedek">⚙</button>
+      <button id="stats-btn" class="icon-btn" aria-label="İstatistik" title="İstatistik"></button>
+      <button id="settings-btn" class="icon-btn" aria-label="Ayarlar ve yedek" title="Ayarlar ve yedek"></button>
     </span>
   </header>
   <main id="main" tabindex="-1"></main>
-  <button id="fab" class="fab" aria-label="Soru kaydet">+</button>
+  <button id="fab" class="fab" aria-label="Soru kaydet"></button>
   <nav id="nav" class="nav" aria-label="Ana menü"></nav>
   <noscript><p class="form-error">Bu uygulama JavaScript gerektirir.</p></noscript>
 

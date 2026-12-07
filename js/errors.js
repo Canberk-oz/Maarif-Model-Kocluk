@@ -81,9 +81,9 @@
         h('option', { value: '' }, 'Tüm nedenler'), F.REASONS.map(([k, l]) => h('option', { value: k, selected: ui.reason === k ? true : null }, l))));
 
     const empty = {
-      bugun: all.length ? 'Bugün tekrar edilecek soru yok.' : 'Hata defteri boş. Yanlış yaptığın soruları ekle; 1, 3, 7 ve 21 gün sonra yeniden çözmen için karşına çıkarırım.',
+      bugun: all.length ? 'Bugün tekrar edilecek soru yok.' : 'Yanlış yaptığın soruları ekle; unutmadan önce yeniden karşına çıkarırım.',
       acik: 'Açık hata yok.',
-      bitti: 'Henüz defterden çıkan soru yok. İki kez üst üste doğru çözülen soru buraya gelir.',
+      bitti: 'İki kez üst üste doğru çözdüğün sorular buraya gelir.',
     }[ui.tab];
 
     return h('section', {},

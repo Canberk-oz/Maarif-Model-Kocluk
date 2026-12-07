@@ -37,7 +37,9 @@ try {
   await ctx.setOffline(true);
   await page.reload();
   await page.getByRole('heading', { level: 1 }).first().waitFor();
-  assert.match(await page.locator('.hero').textContent(), /12/);
+  assert.match(await page.locator('.ring-text').textContent(), /12/);
+  await page.evaluate(() => document.fonts.ready);
+  assert.ok(await page.evaluate(() => document.fonts.check('16px Nunito') && [...document.fonts].some((f) => f.family.includes('Nunito') && f.status === 'loaded')), 'font from the offline cache');
   await page.goto(url + '#/istatistik');
   await page.locator('svg.heat').waitFor();
   console.log('ok - offline reload shows the app and its data');

@@ -25,7 +25,7 @@
           h('button', { class: 'btn small ghost', 'aria-label': `${name} gününe ekle`, onclick: () => F.openBlock({ week, day: i }) }, '+ Ekle')),
         list.map((b) => h('div', { class: 'block-row' },
           Screens.blockCard(week, b, { compact: true }),
-          h('button', { class: 'icon-btn', 'aria-label': 'Düzenle', title: 'Düzenle / taşı', onclick: () => F.openBlock({ week, block: b }) }, '✎'))));
+          h('button', { class: 'icon-btn', 'aria-label': 'Düzenle', title: 'Düzenle / taşı', onclick: () => F.openBlock({ week, block: b }) }, U.icon('pencil')))));
     });
 
     const planned = blocks.length, done = blocks.filter((b) => b.done).length;
@@ -36,15 +36,15 @@
 
     return h('section', {},
       h('div', { class: 'row between' },
-        h('button', { class: 'icon-btn', 'aria-label': 'Önceki hafta', onclick: () => { ui.week = prevWeek; App.render(); } }, '‹'),
+        h('button', { class: 'icon-btn', 'aria-label': 'Önceki hafta', onclick: () => { ui.week = prevWeek; App.render(); } }, h('span', { class: 'flip' }, U.icon('arrow'))),
         h('div', { class: 'center' }, h('h1', {}, 'Haftalık program'), h('div', { class: 'meta' }, `${U.fmtDate(week)} – ${U.fmtDate(weekEnd)}`,
           week !== S.weekStart(today) && h('button', { class: 'link', onclick: () => { ui.week = S.weekStart(today); App.render(); } }, ' · Bu hafta'))),
-        h('button', { class: 'icon-btn', 'aria-label': 'Sonraki hafta', onclick: () => { ui.week = S.addDays(week, 7); App.render(); } }, '›')),
+        h('button', { class: 'icon-btn', 'aria-label': 'Sonraki hafta', onclick: () => { ui.week = S.addDays(week, 7); App.render(); } }, U.icon('arrow'))),
       h('div', { class: 'summary' },
         h('div', {}, h('b', {}, `${done}/${planned}`), h('span', {}, 'blok tamam')),
-        h('div', {}, h('b', {}, `${solved}${targetQ ? '/' + targetQ : ''}`), h('span', {}, goal ? 'soru / haftalık hedef' : 'soru (yapılan/hedef)'))),
+        h('div', {}, h('b', {}, `${solved}${targetQ ? '/' + targetQ : ''}`), h('span', {}, goal ? 'soru / haftalık hedef' : targetQ ? 'soru / hedef' : 'soru'))),
       !blocks.length && h('div', { class: 'empty' },
-        h('p', {}, 'Bu hafta boş. "Hazırla" konu durumuna, açık hatalarına ve ayırdığın süreye göre bir taslak çıkarır; ya da her güne kendin ekle.'),
+        h('p', { class: 'title' }, 'Bu hafta boş'),
         h('div', { class: 'row center wrap' },
           h('button', { class: 'btn primary', onclick: () => F.openPlan(week) }, 'Hazırla'),
           prevBlocks.length > 0 && h('button', { class: 'btn ghost', onclick: copyPrev }, `Geçen haftayı kopyala (${prevBlocks.length} blok)`))),

@@ -1,15 +1,16 @@
-// End-to-end smoke test in headless Chromium (phone viewport, file://).
+// End-to-end smoke test in headless Chromium (phone viewport, served over local http).
 // Run: node tests/smoke.mjs [screenshot-dir]
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
+import { serve } from './serve.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 // SMOKE_URL lets the same test run against the published site
-const url = process.env.SMOKE_URL || 'file://' + fileURLToPath(new URL('../index.html', import.meta.url));
+const local = process.env.SMOKE_URL ? null : await serve();
+const url = process.env.SMOKE_URL || local.url + 'index.html';
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -61,7 +62,10 @@ let st = await state();
 assert.equal(st.logs.length, 1);
 assert.deepEqual([st.logs[0].solved, st.logs[0].correct, st.logs[0].wrong], [20, 15, 5]);
 assert.equal(st.program['2026-12-07'][0].done, true);
-step('block completed with log 20/15/5');
+await page.getByText('Bugünlük tamam!').waitFor();
+assert.equal((await page.locator('.ring-text').textContent()).replace(/\s+/g, ' '), '20/ 20 soru');
+assert.ok(await page.evaluate(() => document.fonts.check('16px Nunito')), 'Nunito loaded');
+step('block completed with log 20/15/5; today\'s ring full');
 
 // 3. add a wrong answer to the error notebook, with a photo
 await page.getByRole('button', { name: '5 yanlışı deftere ekle' }).click();
@@ -292,4 +296,5 @@ step('export, delete all, import: state and photo restored');
 assert.deepEqual(problems, [], 'console errors: ' + problems.join('\n'));
 step('no console errors');
 await browser.close();
+if (local) await local.close();
 console.log('\nsmoke test passed');

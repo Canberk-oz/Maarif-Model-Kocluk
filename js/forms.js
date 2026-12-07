@@ -19,6 +19,8 @@
     ['deneme', 'Deneme'],
     ['hata', 'Hata defteri'],
   ];
+  F.KIND_ICON = { soru: 'pencil', konu: 'book', tekrar: 'loop', deneme: 'flag', hata: 'redo' };
+  F.kindDot = (k) => U.h('span', { class: 'kind-dot', 'aria-hidden': 'true' }, U.icon(F.KIND_ICON[k] || 'pencil'));
   F.kindLabel = (k) => (F.KINDS.find((x) => x[0] === k) || [, k])[1];
   F.blockTitle = (b) => {
     if (b.topicId) return U.topicName(b.topicId);

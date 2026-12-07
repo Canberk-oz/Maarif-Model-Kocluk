@@ -98,21 +98,17 @@
           makeDraft();
         } },
           h('div', { class: 'field' }, h('span', { class: 'label' }, 'Dersler'), subjWrap,
-            h('span', { class: 'hint' }, 'Zaman derslere TYT + AYT (SAY) soru sayısına göre dağıtılır.')),
+            h('label', { class: 'switch' }, par, h('span', {}, 'Her gün paragraf', h('span', { class: 'hint' }, '20 soru, 25 dk · Türkçe seçmesen de')))),
           h('div', { class: 'field' }, h('span', { class: 'label' }, 'Hedefin ne?'),
-            h('span', { class: 'hint' }, 'Her ders için ne istediğini seç. Taslak buna göre kurulur; her bloğun altında nedeni yazar.'),
             aimsBox),
           splitBox,
           h('div', { class: 'field' }, h('span', { class: 'label' }, 'Her gün kaç dakika ayırabilirsin?'),
-            h('div', { class: 'min-grid' }, mins.map((inp, i) => h('label', {}, h('span', { class: 'mini' }, U.DAYS_SHORT[i]), inp))),
-            h('span', { class: 'hint' }, 'Okul, dershane ve dinlenme dışında gerçekten ayırabileceğin süre. 0 = o gün boş.')),
+            h('div', { class: 'min-grid' }, mins.map((inp, i) => h('label', {}, h('span', { class: 'mini' }, U.DAYS_SHORT[i]), inp))),),
           h('div', { class: 'field' }, h('span', { class: 'label' }, 'Blok süresi'), U.chips([[30, '30 dk'], [45, '45 dk'], [60, '60 dk']], block, (v) => { block = v; }, { label: 'Blok süresi' })),
           h('div', { class: 'field' }, h('span', { class: 'label' }, 'Deneme'),
             U.chips([[0, 'Yok'], [1, 'Her hafta'], [2, '2 haftada bir']], dn.every, (v) => { dn.every = v; }, { label: 'Deneme sıklığı' }),
             h('div', { class: 'row wrap' }, h('span', { class: 'mini' }, 'Gün'), daySel),
-            h('div', { class: 'row wrap' }, h('span', { class: 'mini' }, 'Deneme türü'), U.chips(window.EXAM.sessions.map((s) => [s.id, s.name]), dn.session, (v) => { dn.session = v; }, { label: 'Deneme türü' })),
-            h('span', { class: 'hint' }, 'Yalnızca programdaki denemenin türü; çalışılacak konuları değiştirmez.')),
-          h('label', { class: 'switch' }, par, h('span', {}, 'Her gün paragraf (20 soru, 25 dk)')),
+            h('div', { class: 'row wrap' }, h('span', { class: 'mini' }, 'Deneme türü'), U.chips(window.EXAM.sessions.map((s) => [s.id, s.name]), dn.session, (v) => { dn.session = v; }, { label: 'Deneme türü' })),),
           h('div', { class: 'row end' }, h('button', { class: 'btn primary', type: 'submit' }, 'Taslağı oluştur')));
         box.replaceChildren(form);
         const body = box.closest('.sheet-body');
@@ -135,7 +131,6 @@
 
       const pickTopic = () => {
         U.sheet('Bu hafta mutlaka olsun', (closePick) => h('div', {},
-          h('p', { class: 'meta' }, 'Seçtiğin konu taslağa önce girer. Henüz başlamadığın bir konuysa önce konu çalışması, sonra soru bloğu olur.'),
           F.topicPicker({ subjects: prefs.subjects, onChange: (id) => {
             if (!pinned.includes(id)) pinned.push(id);
             closePick();
@@ -194,11 +189,11 @@
                 pinned.map((id) => h('span', { class: 'chip on pin' }, U.topicName(id),
                   h('button', { type: 'button', class: 'pin-x', 'aria-label': `${U.topicName(id)} çıkar`, onclick: () => { pinned = pinned.filter((x) => x !== id); makeDraft(); } }, '✕'))),
                 h('button', { type: 'button', class: 'chip', onclick: pickTopic }, '+ Konu seç'))),
-            draft.summaries.length > 0 && h('details', { class: 'more aims-sum', open: true },
+            draft.summaries.length > 0 && h('details', { class: 'more aims-sum', open: draft.summaries.some((x) => x.aim.onden && x.aim.until && x.remaining && x.pairs < x.needPerWeek) ? true : null },
               h('summary', {}, 'Hedeflerin'),
               h('ul', { class: 'loglist' }, draft.summaries.map(summaryLine)))),
           ...draft.notes.map((t) => h('p', { class: 'notice' }, t)),
-          n ? h('p', { class: 'meta' }, 'Taslak. Her bloğun altında neden seçildiği yazıyor. ↻ ile başka konu, ✕ ile çıkar; eklendikten sonra programdan da düzenleyebilirsin.') : h('p', { class: 'empty' }, 'Eklenecek blok kalmadı.'),
+          n ? h('p', { class: 'meta' }, '↻ başka konu · ✕ çıkar') : h('p', { class: 'empty' }, 'Eklenecek blok kalmadı.'),
           h('div', { class: 'days' }, days),
           h('div', { class: 'row end sticky-actions' },
             h('button', { class: 'btn ghost', type: 'button', onclick: showPrefs }, 'Hedefleri değiştir'),

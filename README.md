@@ -27,6 +27,7 @@ Veriler yalnızca telefonun tarayıcısında saklanır (sunucu yok). **Ayarlar >
 ## Dosyalar
 - `index.html`, `css/`, `js/`: uygulama (derleme adımı yok, düz JavaScript)
 - `sw.js`, `manifest.webmanifest`, `icons/`: çevrimdışı çalışma ve ana ekran simgesi
+- `fonts/`: Nunito yazı tipi (SIL OFL 1.1), internet olmadan da çalışsın diye uygulamanın içinde
 - `vendor/`: HEIC fotoğraf çevirici (Samsung'un "yüksek verimli" fotoğrafları için; yalnızca gerektiğinde yüklenir), lisans notlarıyla
 - `data/curriculum.js`: konu veritabanı (üretilmiş dosya), `KONULAR.md`: okunabilir liste
 - `data/exam.js`: YKS yapısı (**varsayım**: 2028 için ÖSYM açıklaması bekleniyor)
@@ -37,7 +38,7 @@ Veriler yalnızca telefonun tarayıcısında saklanır (sunucu yok). **Ayarlar >
 node tests/stats.test.mjs      # hesaplama mantığı
 node tests/planner.test.mjs    # Hazırla
 node tests/sw-list.test.mjs    # çevrimdışı önbellek listesi ve sürümü
-node tests/smoke.mjs           # uçtan uca (Playwright, telefon görünümü)
+node tests/smoke.mjs           # uçtan uca (Playwright, telefon görünümü, yerel http sunucusuyla)
 node tests/offline.mjs         # internet yokken açılış
 SMOKE_URL=https://canberk-oz.github.io/Maarif-Model-Kocluk/ node tests/smoke.mjs  # yayındaki sitede
 node scripts/validate-data.mjs # konu verisi

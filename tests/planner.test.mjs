@@ -76,10 +76,12 @@ test('mock exam every other week skips the week after one', () => {
 
 test('only enabled subjects; share follows the exam weights', () => {
   const { blocks } = run(blank(), { subjects: ['mat', 'fiz'], paragraf: true });
-  assert.ok(blocks.filter((b) => b.kind !== 'deneme').every((b) => ['mat', 'fiz'].includes(sid(b))));
+  assert.ok(blocks.filter((b) => b.kind !== 'deneme' && b.topicId !== par).every((b) => ['mat', 'fiz'].includes(sid(b))));
+  // the daily paragraph comes even when Türkçe is off
+  assert.deepEqual(blocks.filter((b) => b.topicId === par).map((b) => b.day), [0, 1, 2, 3, 4, 5]);
+  assert.ok(!run(blank(), { subjects: ['mat'], paragraf: false }).blocks.some((b) => b.topicId === par));
   const count = (s) => blocks.filter((b) => sid(b) === s).length;
   assert.ok(count('mat') > count('fiz') * 2, `mat ${count('mat')} fiz ${count('fiz')}`);
-  assert.ok(!blocks.some((b) => b.topicId === par), 'no paragraph when Türkçe is off');
   const all = run(blank()).blocks;
   const c = (s) => all.filter((b) => sid(b) === s && b.topicId !== par).length;
   assert.ok(c('mat') >= c('fiz') && c('mat') >= c('kim') && c('mat') >= c('biy'));
@@ -234,7 +236,7 @@ test('a subject at most once a day when avoidable; a topic at most twice a week'
   small.topics[findTopic('kim', 'Günlük Hayatta Kimya')] = { school: true };
   const many = run(small, { subjects: ['kim'], minutes: [300, 300, 300, 300, 300, 300, 300], deneme: { every: 0 } }).blocks;
   const per = {};
-  many.filter((b) => b.topicId).forEach((b) => { per[b.topicId] = (per[b.topicId] || 0) + 1; });
+  many.filter((b) => b.topicId && b.topicId !== par).forEach((b) => { per[b.topicId] = (per[b.topicId] || 0) + 1; });
   assert.ok(Object.values(per).every((x) => x <= 2));
 });
 

@@ -288,10 +288,10 @@
     const turSubj = subjects.find((s) => s.id === 'tur');
     const parTopic = turSubj && turSubj.units.flatMap((u) => u.topics).find((t) => t.name === P.PARAGRAF.name);
     let parMinutes = 0;
-    if (prefs.paragraf && parTopic && enabled.includes('tur')) {
+    if (prefs.paragraf && parTopic) { // also when Türkçe itself is not among the subjects
       for (let i = firstDay; i < 7; i++) {
         if (cap[i] >= P.PARAGRAF.minutes && !existing.some((b) => b.day === i && b.topicId === parTopic.id)) {
-          push({ day: i, kind: 'soru', topicId: parTopic.id, target: P.PARAGRAF.target, minutes: P.PARAGRAF.minutes, why: 'Her gün paragraf: okuma hızı düzenli çalışmayla gelir', fixed: true });
+          push({ day: i, kind: 'soru', topicId: parTopic.id, target: P.PARAGRAF.target, minutes: P.PARAGRAF.minutes, why: 'Her gün paragraf', fixed: true });
           parMinutes += P.PARAGRAF.minutes;
         }
       }

@@ -7,11 +7,11 @@
   window.Screens = window.Screens || {};
 
   const ROUTES = [
-    ['bugun', 'Bugün', '◎'],
-    ['program', 'Program', '▦'],
-    ['konular', 'Konular', '☰'],
-    ['hatalar', 'Hatalar', '✎'],
-    ['denemeler', 'Denemeler', '↗'],
+    ['bugun', 'Bugün', 'sun'],
+    ['program', 'Program', 'calendar'],
+    ['konular', 'Konular', 'book'],
+    ['hatalar', 'Hatalar', 'notebook'],
+    ['denemeler', 'Denemeler', 'trend'],
   ];
   const HIDDEN = [['istatistik', 'İstatistik']]; // reached from the header, not the bottom nav
   const ALL = [...ROUTES, ...HIDDEN];
@@ -34,6 +34,7 @@
     }
     main.replaceChildren(view);
     main.dataset.route = route;
+    document.querySelector('.topbar').classList.toggle('on-band', route === 'bugun');
     if (sameRoute) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
     document.querySelectorAll('.nav a').forEach((a) => a.setAttribute('aria-current', a.dataset.route === route ? 'page' : 'false'));
     document.getElementById('stats-btn').setAttribute('aria-current', route === 'istatistik' ? 'page' : 'false');
@@ -62,10 +63,10 @@
       } });
       return h('div', { class: 'form' },
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınav tarihi'), exam,
-          h('span', { class: 'hint' }, 'YKS 2028 tarihi henüz açıklanmadı; varsayılan tahmini bir tarih. Açıklanınca buradan güncelle.')),
+          h('span', { class: 'hint' }, `Sınava ${S.diffDays(S.today(), st.settings.examDate)} gün var. 2028 tarihi henüz açıklanmadı; açıklanınca buradan güncelle.`)),
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınıfım'), grade),
         h('h3', {}, 'Yedek'),
-        h('p', { class: 'meta' }, `Verilerin yalnızca bu telefonun tarayıcısında saklanır, hiçbir sunucuya gönderilmez. Tarayıcı verilerini silersen ya da telefon değiştirirsen kaybolur; düzenli yedek al. ${st.settings.lastBackup ? 'Son yedek: ' + U.fmtDateLong(st.settings.lastBackup) + '.' : 'Henüz yedek alınmadı.'}`),
+        h('p', { class: 'meta' }, `Veriler yalnızca bu telefonda durur. Telefon değişirse ya da tarayıcı verileri silinirse kaybolur. ${st.settings.lastBackup ? 'Son yedek: ' + U.fmtDateLong(st.settings.lastBackup) + '.' : 'Henüz yedek alınmadı.'}`),
         h('div', { class: 'row wrap' },
           h('button', { class: 'btn primary', onclick: () => Store.exportData() }, 'Yedek al (dosya indir)'),
           file, h('label', { for: 'import-in', class: 'btn ghost', role: 'button', tabindex: 0, onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); file.click(); } } }, 'Yedeği geri yükle')),
@@ -120,8 +121,12 @@
 
   App.start = () => {
     document.getElementById('nav').replaceChildren(...ROUTES.map(([id, label, icon]) =>
-      h('a', { href: `#/${id}`, 'data-route': id }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, icon), h('span', {}, label),
+      h('a', { href: `#/${id}`, 'data-route': id }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, U.icon(icon)), h('span', {}, label),
         id === 'hatalar' ? h('span', { class: 'badge', hidden: true, 'aria-label': 'bugün tekrar' }) : null)));
+    document.getElementById('settings-btn').replaceChildren(U.icon('sliders'));
+    document.getElementById('stats-btn').replaceChildren(U.icon('chart'));
+    document.getElementById('fab').replaceChildren(U.icon('plus'));
+    document.querySelector('.brand').prepend(U.icon('sprout'));
     document.getElementById('settings-btn').addEventListener('click', App.openSettings);
     document.getElementById('stats-btn').addEventListener('click', () => { location.hash = '#/istatistik'; });
     document.getElementById('fab').addEventListener('click', () => F.openLog());

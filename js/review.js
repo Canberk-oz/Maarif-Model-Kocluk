@@ -82,7 +82,7 @@
             h('span', { class: 'meta' }, `${x.wrong} yanlış`))))),
 
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Gelecek hafta neyi farklı yapacağım?'), note,
-          h('span', { class: 'hint' }, 'Bir cümle yeter. Gelecek haftanın özetinde karşına çıkar.')),
+          ),
         h('div', { class: 'row end sticky-actions' },
           h('button', { class: 'btn ghost', onclick: () => { save(); close(); U.toast('Not kaydedildi.'); } }, 'Kaydet'),
           h('button', { class: 'btn primary', onclick: () => { save(); close(); F.openPlan(S.addDays(week, 7)); } }, 'Gelecek haftayı hazırla')));

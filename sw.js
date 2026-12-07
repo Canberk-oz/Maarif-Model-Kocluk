@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell in a cache so the app opens without internet.
 // Your data is not here: it lives in localStorage/IndexedDB and is never touched by this file.
 // VERSION is a hash of the files below, set by `node scripts/sw-version.mjs` (checked by tests/sw-list.test.mjs).
-const VERSION = 'koc-18136fb79e';
+const VERSION = 'koc-53d11721e2';
 const SHELL = [
   './',
   'index.html',
@@ -28,6 +28,8 @@ const SHELL = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
+  'fonts/nunito-latin.woff2',
+  'fonts/nunito-latin-ext.woff2',
 ];
 
 self.addEventListener('install', (e) => {

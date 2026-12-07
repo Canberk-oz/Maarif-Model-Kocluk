@@ -155,7 +155,7 @@
         }
       }
       return h('div', { class: 'stack' },
-        h('p', {}, 'Her yanlışı konusuna ve nedenine bağla. Böylece hangi konunun ve hangi hatanın sana net kaybettirdiğini görürsün; sorular hata defterine girer ve tekrar karşına çıkar.'),
+        h('p', { class: 'meta' }, 'Her yanlışı konusuna bağla; hata defterine girer.'),
         rows.length ? rows : h('p', { class: 'muted' }, 'Bu denemede yanlış yok.'),
         h('p', { class: 'meta' }, `Toplam ${Math.min(errs.length, total)}/${total} yanlış işlendi. İstediğin zaman devam edebilirsin.`),
         h('button', { class: 'btn ghost block', onclick: close }, 'Şimdilik bu kadar'));
@@ -228,7 +228,7 @@
 
     const lossPanel = derrs.length ? h('div', { class: 'card' },
       h('h2', {}, 'Net kaybı nereden?'),
-      h('p', { class: 'meta' }, `İşlenen ${derrs.length} deneme yanlışına göre (toplam ${totalWrong} yanlış). Her yanlış ${E.wrongPenalty} net daha götürür.`),
+      h('p', { class: 'meta' }, `${derrs.length} işlenmiş yanlışa göre (toplam ${totalWrong} yanlış).`),
       h('h3', {}, 'Nedene göre'),
       h('ul', { class: 'hbars' }, byReason.map(([l, n]) => h('li', {}, h('span', { class: 'hb-label' }, l),
         h('span', { class: 'hb-track' }, h('span', { class: 'hb', style: { width: `${(100 * n) / maxR}%` } })), h('span', { class: 'hb-val' }, n)))),
@@ -257,7 +257,7 @@
 
     return h('section', {},
       h('div', { class: 'row between' }, h('h1', {}, 'Denemeler'), h('button', { class: 'btn primary', onclick: () => App.openDeneme() }, '+ Yeni deneme')),
-      list.length ? null : h('p', { class: 'empty' }, 'Henüz deneme yok. Deneme sonrası netlerini gir ve yanlışlarını konulara işle: asıl gelişme analizde.'),
+      list.length ? null : h('p', { class: 'empty' }, 'Henüz deneme yok. Netlerini gir, yanlışları konulara işle.'),
       charts.length ? h('div', { class: 'charts' }, charts) : null,
       lossPanel,
       list.length ? h('h2', {}, 'Tüm denemeler') : null,

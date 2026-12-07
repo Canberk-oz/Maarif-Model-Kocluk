@@ -29,7 +29,7 @@
 
     if (!st.logs.length && !st.errors.length) {
       return h('section', {}, h('h1', {}, 'İstatistik'),
-        h('p', { class: 'empty' }, 'Soru kaydettikçe burada düzenin, haftalık soru sayın, derslere göre doğruluğun ve müfredatın ne kadarına başladığın görünecek.'),
+        h('p', { class: 'empty' }, 'Soru kaydettikçe burada büyüyen bir bahçe göreceksin.'),
         h('div', { class: 'row center' }, h('button', { class: 'btn primary', onclick: () => F.openLog() }, 'Soru kaydet')));
     }
 
@@ -96,18 +96,15 @@
         h('div', {}, h('b', {}, total ? `%${Math.round((100 * correct) / total)}` : '—'), h('span', {}, 'doğru'))),
 
       h('section', { class: 'card' },
-        h('h2', {}, 'Düzen'),
-        h('p', { class: 'meta' }, 'Son 12 hafta, her gün çözdüğün soru. Uzun aralar yerine az ama her gün çalışmak kalıcılığı artırır.'),
+        h('h2', {}, 'Her gün biraz'),
         Charts.heatmap({ perDay, today })),
 
       h('section', { class: 'card' },
         h('h2', {}, 'Haftalık soru'),
-        h('p', { class: 'meta' }, 'Son 12 hafta. Çizgi, o haftanın soru hedefi.'),
         Charts.columns({ label: 'Haftalık çözülen soru', data: weekData, mark: [...new Set([maxIdx, weekData.length - 1])] })),
 
       aheads.length > 0 && h('section', { class: 'card' },
         h('h2', {}, 'Hedefler'),
-        h('p', { class: 'meta' }, `Okulun önüne geçtiğin dersler: ${grade}. sınıf konularından okulda işlenen ya da senin başladığın.`),
         meters(aheads.map(({ s, aim, p }) => {
           const late = aim.until && (!p.finish || p.finish > aim.until);
           return {
@@ -125,8 +122,7 @@
         accRows.length ? meters(accRows, 100) : h('p', { class: 'muted' }, 'Bu aralıkta kayıt yok.')),
 
       h('section', { class: 'card' },
-        h('h2', {}, 'Müfredat'),
-        h('p', { class: 'meta' }, 'Konu durumları kaydettiğin sorulara göre hesaplanır.'),
+        h('h2', {}, 'Konulara başlama'),
         h('div', { class: 'legend' }, ['saglam', 'pekisiyor', 'ogreniliyor', 'yok'].map((k) => h('span', {}, h('span', { class: 'sdot s-' + k }), ' ' + S.STATUS[k]))),
         h('ul', { class: 'coverage' }, coverage.map(({ s, c, n }) => h('li', {},
           h('button', { class: 'link', onclick: () => { (App.ui.topics ||= { subject: s.id, grade: null, exam: 'all', open: {} }).subject = s.id; App.ui.topics.grade = null; location.hash = '#/konular'; } }, U.SUBJECT_SHORT[s.id] || s.name),
@@ -145,6 +141,6 @@
       min4 > 0 && h('section', { class: 'card' },
         h('h2', {}, 'Süre'),
         h('p', {}, `Bu hafta ${hm(minWeek)} · son 4 hafta ${hm(min4)}`),
-        h('p', { class: 'meta' }, 'Yalnızca süre girdiğin kayıtlar sayılır.')));
+        ));
   };
 })();
