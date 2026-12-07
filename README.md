@@ -47,6 +47,7 @@ node tests/sw-list.test.mjs    # çevrimdışı önbellek listesi ve sürümü
 node tests/smoke.mjs           # uçtan uca (Playwright, telefon görünümü, yerel http sunucusuyla)
 node tests/offline.mjs         # internet yokken açılış
 node tests/sync.mjs            # iki cihaz arasında eşitleme (sahte Supabase ile)
+node tests/sync-live.mjs       # gerçek Supabase projesinde, kendini silen bir deneme hesabıyla
 SMOKE_URL=https://canberk-oz.github.io/Maarif-Model-Kocluk/ node tests/smoke.mjs  # yayındaki sitede
 node scripts/validate-data.mjs # konu verisi
 ```

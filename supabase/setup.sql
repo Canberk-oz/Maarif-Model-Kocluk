@@ -20,7 +20,7 @@ drop policy if exists "vault: own row" on public.vault;
 create policy "vault: own row" on public.vault for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
-revoke all on public.vault from anon;
+revoke all on public.vault from anon, authenticated;
 grant select, insert, update, delete on public.vault to authenticated;
 
 -- 2. encrypted photos: private bucket, files under <user id>/

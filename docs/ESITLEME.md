@@ -1,5 +1,7 @@
 # Cihazlar arası eşitleme: kurulum
 
+> Bu sitenin projesi kuruldu (`js/config.js`). Aşağıdaki adımlar, uygulamayı başka bir Supabase projesine bağlamak için.
+
 Uygulama telefon, bilgisayar ve tablet arasında verileri kendiliğinden eşitleyebilir. Bunun için verilerin bir sunucuda durması gerekir. Sunucu, senin açacağın ücretsiz bir **Supabase** projesidir.
 
 - Veriler gönderilmeden önce cihazda **parolanla şifrelenir** (fotoğraflar dahil). Sunucuda yalnızca okunamayan baytlar durur.
