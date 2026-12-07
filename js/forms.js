@@ -11,6 +11,10 @@
     ['sure', 'Süre yetmedi'],
     ['baglam', 'Metni/grafiği yorumlayamama'],
   ];
+  F.DIFFICULTY = [1, 2, 3, 4, 5];
+  // five small pips, the first n filled
+  F.difficultyPips = (n) => U.h('span', { class: 'diff' },
+    U.h('span', { class: 'diff-label' }, `Zorluk ${n}/5`), F.DIFFICULTY.map((i) => U.h('span', { class: 'pip' + (i <= n ? ' on' : ''), 'aria-hidden': 'true' })));
   F.reasonLabel = (r) => (F.REASONS.find((x) => x[0] === r) || [, '—'])[1];
   F.KINDS = [
     ['soru', 'Soru çözümü'],
@@ -50,7 +54,9 @@
   F.topicPicker = ({ value, subjects, onChange, optional }) => {
     const subs = subjects ? U.subjects.filter((s) => subjects.includes(s.id)) : U.subjects;
     let subj = value ? U.topic(value).s.id : subs.length === 1 ? subs[0].id : null;
-    let grade = value ? U.topic(value).u.grade : null;
+    // open at the student's own grade when the subject has it
+    const ownGrade = (id) => (id && U.subjectById[id].units.some((u) => u.grade === Store.state.settings.grade) ? Store.state.settings.grade : null);
+    let grade = value ? U.topic(value).u.grade : ownGrade(subj);
     let q = '';
     let open = !value;
     const box = h('div', { class: 'picker' });
@@ -82,7 +88,7 @@
       } else {
         if (subs.length > 1) {
           parts.push(U.chips([[null, 'Tümü'], ...subs.map((s) => [s.id, U.SUBJECT_SHORT[s.id] || s.name])], subj,
-            (v) => { subj = v; grade = null; renderList(); renderGrades(); }, { scroll: true, label: 'Ders' }));
+            (v) => { subj = v; grade = ownGrade(v); renderList(); renderGrades(); }, { scroll: true, label: 'Ders' }));
         }
         parts.push(gradeWrap);
         const input = h('input', { type: 'search', placeholder: 'Konu ara…', value: q, 'aria-label': 'Konu ara', oninput: (e) => { q = e.target.value; renderList(); } });
@@ -111,16 +117,19 @@
   const field = (label, input, hint) => h('label', { class: 'field' }, h('span', { class: 'label' }, label), input, hint && h('span', { class: 'hint' }, hint));
   const err = (form, msg) => { let e = form.querySelector('.form-error'); if (!e) { e = h('p', { class: 'form-error', role: 'alert' }); form.prepend(e); } e.textContent = msg; };
 
-  // ---- quick log ----
-  F.openLog = ({ topicId = null, target = null, onSaved } = {}) => {
-    U.sheet('Soru kaydı', (close) => {
-      let topic = topicId;
-      const solved = U.num({ value: target || '', placeholder: '0', 'aria-label': 'Çözülen' });
-      const correct = U.num({ placeholder: '0', 'aria-label': 'Doğru' });
-      const wrong = U.num({ placeholder: '0', 'aria-label': 'Yanlış' });
+  // ---- quick log (new, or edit an existing log) ----
+  F.openLog = ({ topicId = null, target = null, onSaved, existing = null } = {}) => {
+    U.sheet(existing ? 'Kaydı düzenle' : 'Soru kaydı', (close) => {
+      let topic = existing ? existing.topicId : topicId;
+      const today = S.today();
+      const v = (k) => (existing && existing[k] != null ? existing[k] : '');
+      const solved = U.num({ value: existing ? existing.solved : target || '', placeholder: '0', 'aria-label': 'Çözülen' });
+      const correct = U.num({ value: v('correct'), placeholder: '0', 'aria-label': 'Doğru' });
+      const wrong = U.num({ value: v('wrong'), placeholder: '0', 'aria-label': 'Yanlış' });
       const blank = h('span', { class: 'blank-info' });
-      const minutes = U.num({ placeholder: 'dk' });
-      const source = h('input', { type: 'text', placeholder: 'Kitap / yayın (isteğe bağlı)', maxlength: 80 });
+      const minutes = U.num({ value: v('minutes'), placeholder: 'dk' });
+      const source = h('input', { type: 'text', placeholder: 'Kitap / yayın (isteğe bağlı)', maxlength: 80, value: v('source') });
+      const date = h('input', { type: 'date', value: existing ? existing.date : today, max: today, 'aria-label': 'Tarih' });
       const upd = () => {
         const s = +solved.value || 0, c = +correct.value || 0, w = +wrong.value || 0;
         blank.textContent = s ? `Boş: ${Math.max(0, s - c - w)}` : '';
@@ -134,20 +143,64 @@
         if (!topic) return err(form, 'Konu seç.');
         if (!s) return err(form, 'Çözdüğün soru sayısını yaz.');
         if (c + w > s) return err(form, 'Doğru + yanlış, çözülen sayıyı geçemez.');
-        const log = { id: U.uid(), date: S.today(), topicId: topic, solved: s, correct: c, wrong: w };
+        const day = date.value && date.value <= today ? date.value : existing ? existing.date : today;
+        const log = { id: existing ? existing.id : U.uid(), date: day, topicId: topic, solved: s, correct: c, wrong: w };
         if (+minutes.value) log.minutes = +minutes.value;
         if (source.value.trim()) log.source = source.value.trim();
-        Store.update((st) => st.logs.push(log));
+        Store.update((st) => {
+          const i = existing ? st.logs.findIndex((l) => l.id === existing.id) : -1;
+          if (i >= 0) st.logs[i] = log; else st.logs.push(log);
+        });
         close();
         if (onSaved) onSaved(log);
-        U.toast(`Kaydedildi: ${s} soru, ${c} doğru`, w ? { label: `${w} yanlışı deftere ekle`, run: () => F.openError({ topicId: topic, origin: 'log', source: log.source || '', count: w }) } : null);
+        if (existing) return U.toast('Kayıt güncellendi');
+        U.toast(`Kaydedildi: ${s} soru, ${c} doğru`, w
+          ? { label: `${w} yanlışı deftere ekle`, run: () => F.openError({ topicId: topic, origin: 'log', source: log.source || '', count: w }) }
+          : { label: 'Düzenle', run: () => { const l = Store.state.logs.find((x) => x.id === log.id); if (l) F.openLog({ existing: l }); } });
       } },
       F.topicPicker({ value: topic, onChange: (id) => { topic = id; } }),
       h('div', { class: 'grid3' }, field('Çözülen', solved), field('Doğru', correct), field('Yanlış', wrong)),
       blank,
-      h('details', { class: 'more' }, h('summary', {}, 'Süre ve kaynak'), h('div', { class: 'grid2' }, field('Süre (dk)', minutes), field('Kaynak', source))),
-      h('button', { class: 'btn primary block', type: 'submit' }, 'Kaydet'));
+      h('details', { class: 'more', open: existing ? true : null }, h('summary', {}, 'Tarih, süre ve kaynak'),
+        h('div', { class: 'grid2' }, field('Tarih', date), field('Süre (dk)', minutes)), field('Kaynak', source)),
+      existing
+        ? h('div', { class: 'row between' },
+          h('button', { type: 'button', class: 'btn ghost danger', onclick: async () => {
+            if (!(await U.confirm(`${U.fmtDate(existing.date)} tarihli ${existing.solved} soruluk kayıt silinsin mi?`, 'Sil', true))) return;
+            F.deleteLog(existing.id); close(); U.toast('Kayıt silindi');
+          } }, 'Sil'),
+          h('button', { class: 'btn primary', type: 'submit' }, 'Kaydet'))
+        : h('button', { class: 'btn primary block', type: 'submit' }, 'Kaydet'));
       return form;
+    });
+  };
+
+  // remove a log; the program block it completed becomes undone again
+  F.deleteLog = (id) => Store.update((s) => {
+    s.logs = s.logs.filter((y) => y.id !== id);
+    Object.values(s.program).flat().forEach((b) => { if (b.doneLogId === id) { b.done = false; delete b.doneLogId; } });
+  });
+
+  // one tappable row per log (Today, topic sheet, history)
+  F.logRow = (l, { showDate = false, showTopic = true, onOpen } = {}) => h('li', {},
+    h('button', { type: 'button', class: 'log-row', 'aria-label': `Kaydı düzenle: ${U.topicName(l.topicId)}, ${l.solved} soru`,
+      onclick: () => { if (onOpen) onOpen(); F.openLog({ existing: l }); } },
+      showDate && h('span', { class: 'meta nowrap' }, U.fmtDate(l.date)),
+      h('span', { class: 'grow' }, showTopic ? U.topicName(l.topicId) : `${l.solved} soru${l.source ? ' · ' + l.source : ''}`),
+      h('span', { class: 'meta nowrap' }, showTopic ? `${l.solved} soru · ${l.correct}D ${l.wrong}Y` : `${l.correct}D ${l.wrong}Y`),
+      U.icon('pencil')));
+
+  // the last 60 days of logs, grouped by day
+  F.openLogHistory = () => {
+    U.sheet('Geçmiş kayıtlar', (close) => {
+      const from = S.addDays(S.today(), -60);
+      const logs = Store.state.logs.filter((l) => l.date >= from).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      if (!logs.length) return h('p', { class: 'empty' }, 'Son 60 günde kayıt yok.');
+      const days = [...new Set(logs.map((l) => l.date))];
+      return h('div', { class: 'stack' }, h('p', { class: 'meta' }, 'Düzeltmek ya da silmek için kayda dokun.'),
+        days.map((d) => h('div', {},
+          h('h3', {}, `${U.DAYS[S.weekday(d)]}, ${U.fmtDate(d)}`),
+          h('ul', { class: 'loglist' }, logs.filter((l) => l.date === d).map((l) => F.logRow(l, { onOpen: close }))))));
     });
   };
 
@@ -159,6 +212,7 @@
     U.sheet(title, (close) => {
       let topic = existing ? existing.topicId : opts.topicId || null;
       let reason = existing ? existing.reason : null;
+      let difficulty = existing && existing.difficulty ? existing.difficulty : null;
       let photo = null; // data URL, or '' to delete
       const source = h('input', { type: 'text', maxlength: 100, placeholder: 'Kitap, sayfa, soru no', value: existing ? existing.source : opts.source || '' });
       const note = h('textarea', { rows: 2, maxlength: 400, placeholder: 'Neyi kaçırdım? Doğru yol neydi?' }, existing ? existing.note || '' : '');
@@ -187,6 +241,7 @@
         const e = existing ? { ...existing } : { id: U.uid(), created: today, origin, ...S.newErrorSchedule(today) };
         if (denemeId) e.denemeId = denemeId;
         Object.assign(e, { topicId: topic, reason, source: source.value.trim(), note: note.value.trim() });
+        if (difficulty) e.difficulty = difficulty; else delete e.difficulty;
         if (photo) { await Store.putPhoto(e.id, photo); e.hasPhoto = true; }
         if (photo === '') { await Store.delPhoto(e.id); e.hasPhoto = false; }
         Store.update((st) => {
@@ -203,6 +258,9 @@
       const form = h('form', { class: 'form', onsubmit: (ev) => { ev.preventDefault(); save(false); } },
         F.topicPicker({ value: topic, subjects, onChange: (id) => { topic = id; } }),
         h('div', { class: 'field' }, h('span', { class: 'label' }, 'Neden yanlış yaptım?'), U.chips(F.REASONS, reason, (v) => { reason = v; }, { label: 'Neden' })),
+        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Zorluk'),
+          U.chips(F.DIFFICULTY.map((d) => [d, String(d)]), difficulty, (v) => { difficulty = v; }, { label: 'Zorluk', allowClear: true }),
+          h('span', { class: 'hint' }, '1 kolay · 5 çok zor (isteğe bağlı)')),
         field('Kaynak', source),
         h('div', { class: 'field' }, h('span', { class: 'label' }, 'Sorunun fotoğrafı'), fileInput,
           photoBtn, preview),

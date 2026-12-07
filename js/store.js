@@ -37,7 +37,7 @@
     }
   }
 
-  const Store = { state: load(), listeners: [] };
+  const Store = { state: load(), listeners: [], saveHooks: [] };
 
   Store.save = () => {
     try {
@@ -45,7 +45,9 @@
     } catch (e) {
       console.error(e);
       alert('Kaydedilemedi: telefonun tarayıcı depolaması dolu olabilir. Ayarlar\'dan yedek alıp eski kayıtları silebilirsin.');
+      return;
     }
+    Store.saveHooks.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
   };
   // Store.update(st => { ...mutate... })  -> saves and re-renders
   Store.update = (fn) => {
@@ -53,6 +55,8 @@
     Store.save();
     Store.listeners.forEach((l) => l());
   };
+  // replace the whole state (sync): saves and re-renders
+  Store.replaceState = (st) => { Store.state = migrate(st); Store.update(() => {}); };
   Store.onChange = (fn) => {
     Store.listeners.push(fn);
     return () => { Store.listeners = Store.listeners.filter((x) => x !== fn); };
@@ -78,10 +82,14 @@
       t.onerror = () => reject(t.error);
     });
   };
-  Store.putPhoto = (id, dataUrl) => tx('readwrite', (s) => s.put(dataUrl, id));
+  // photo index in localStorage { errorId: hash }, so sync knows which photos changed without reading them all
+  const IDX = 'koc.photoIdx';
+  Store.photoIdx = () => { try { return JSON.parse(localStorage.getItem(IDX) || '{}'); } catch (e) { return {}; } };
+  const setIdx = (fn) => { const i = Store.photoIdx(); fn(i); localStorage.setItem(IDX, JSON.stringify(i)); };
+  Store.putPhoto = async (id, dataUrl) => { await tx('readwrite', (s) => s.put(dataUrl, id)); setIdx((i) => { i[id] = M.hashStr(dataUrl); }); };
   Store.getPhoto = (id) => tx('readonly', (s) => s.get(id));
-  Store.delPhoto = (id) => tx('readwrite', (s) => s.delete(id));
-  Store.clearPhotos = () => tx('readwrite', (s) => s.clear());
+  Store.delPhoto = async (id) => { await tx('readwrite', (s) => s.delete(id)); setIdx((i) => { delete i[id]; }); };
+  Store.clearPhotos = async () => { await tx('readwrite', (s) => s.clear()); localStorage.setItem(IDX, '{}'); };
   Store.allPhotos = async () => {
     const d = await db();
     return new Promise((resolve, reject) => {
@@ -119,6 +127,12 @@
     Store.state = defaults();
     Store.update(() => {});
   };
+
+  // photos saved before the index existed
+  if (localStorage.getItem(IDX) == null) Store.allPhotos().then((all) => {
+    const i = {}; for (const [id, url] of Object.entries(all)) i[id] = M.hashStr(url);
+    localStorage.setItem(IDX, JSON.stringify(i));
+  }).catch(() => {});
 
   window.Store = Store;
 })();

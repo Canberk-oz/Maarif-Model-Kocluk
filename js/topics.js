@@ -34,17 +34,7 @@
           h('button', { class: 'btn ghost', onclick: () => { close(); F.openError({ topicId: id }); } }, 'Hata ekle')),
         logs.length > 0 && h('div', {},
           h('h3', {}, 'Kayıtlar'),
-          h('ul', { class: 'loglist' }, logs.slice(0, 15).map((l) => h('li', {},
-            h('span', { class: 'meta' }, U.fmtDate(l.date)),
-            h('span', { class: 'grow' }, `${l.solved} soru · ${l.correct}D ${l.wrong}Y${l.source ? ' · ' + l.source : ''}`),
-            h('button', { class: 'icon-btn', 'aria-label': 'Kaydı sil', onclick: async () => {
-              if (!(await U.confirm(`${U.fmtDate(l.date)} tarihli ${l.solved} soruluk kayıt silinsin mi?`, 'Sil', true))) return;
-              Store.update((s) => {
-                s.logs = s.logs.filter((y) => y.id !== l.id);
-                Object.values(s.program).flat().forEach((b) => { if (b.doneLogId === l.id) { b.done = false; delete b.doneLogId; } });
-              });
-              close(); App.openTopic(id);
-            } }, '✕'))))),
+          h('ul', { class: 'loglist' }, logs.slice(0, 15).map((l) => F.logRow(l, { showDate: true, showTopic: false, onOpen: close })))),
         errs.length > 0 && h('div', {}, h('h3', {}, `Açık hatalar (${errs.length})`), h('div', { class: 'stack' }, errs.map((e) => Screens.errorCard(e)))),
         x.u.outcomes.length > 0 && h('details', { class: 'more' },
           h('summary', {}, `Ünitenin öğrenme çıktıları (${x.u.outcomes.length})`),

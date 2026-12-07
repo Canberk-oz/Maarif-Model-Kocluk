@@ -156,6 +156,7 @@
   // U.sheet(title, body) -> { close, el }. body may be a function(close) returning a node.
   U.sheet = (title, body, opts = {}) => {
     const prevFocus = document.activeElement;
+    document.querySelectorAll('.toast').forEach((t) => t.remove()); // a toast must not cover the form
     const overlay = h('div', { class: 'sheet-overlay' });
     const panel = h('div', { class: 'sheet' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
     const close = () => {
@@ -197,7 +198,7 @@
     const render = () => {
       wrap.replaceChildren(...options.map(([v, label]) => h('button', {
         type: 'button', class: 'chip' + (v === value ? ' on' : ''), role: 'radio', 'aria-checked': String(v === value),
-        onclick: () => { value = v; render(); onChange(v); },
+        onclick: () => { value = opts.allowClear && value === v ? null : v; render(); onChange(value); },
       }, label)));
     };
     render();

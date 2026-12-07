@@ -80,6 +80,7 @@ await sheet().locator('input[type=file]').setInputFiles({ name: 'image', mimeTyp
 await page.waitForFunction(() => { const i = document.querySelector('.sheet .photo-preview img'); return i && i.naturalWidth === 1000; });
 assert.match(await sheet().locator('.photo-preview img').getAttribute('src'), /^data:image\/jpeg/);
 await sheet().getByPlaceholder('Kitap, sayfa, soru no').fill('Test kitabı s.12 no.4');
+await sheet().getByRole('radio', { name: '4', exact: true }).click();
 await shot('03-error-form');
 await sheet().getByRole('button', { name: 'Kaydet', exact: true }).click();
 await page.getByText('Hata defterine eklendi').waitFor();
@@ -87,7 +88,41 @@ st = await state();
 assert.equal(st.errors.length, 1);
 assert.equal(st.errors[0].due, '2026-12-08');
 assert.equal(st.errors[0].hasPhoto, true);
-step('error saved with photo (bad file explained, HEIC converted), due tomorrow');
+assert.equal(st.errors[0].difficulty, 4);
+step('error saved with photo and difficulty 4 (bad file explained, HEIC converted), due tomorrow');
+
+// 3b. fix a mistyped log: a log for yesterday, edited from the toast, then deleted from the history
+await page.locator('#fab').click();
+await sheet().getByPlaceholder('Konu ara…').fill('serbest düşme');
+await sheet().locator('.pick-item').first().click();
+await sheet().getByLabel('Çözülen').fill('10');
+await sheet().getByLabel('Doğru').fill('6');
+await sheet().getByText('Tarih, süre ve kaynak').click();
+await sheet().getByLabel('Tarih').fill('2026-12-06');
+await sheet().getByRole('button', { name: 'Kaydet' }).click();
+await page.locator('.toast').getByRole('button', { name: 'Düzenle' }).click();
+assert.equal(await sheet().getByLabel('Çözülen').inputValue(), '10');
+await sheet().getByLabel('Çözülen').fill('12');
+await shot('03b-log-edit');
+await sheet().getByRole('button', { name: 'Kaydet' }).click();
+await page.getByText('Kayıt güncellendi').waitFor();
+st = await state();
+assert.equal(st.logs.length, 2);
+assert.deepEqual([st.logs[1].date, st.logs[1].solved, st.logs[1].correct], ['2026-12-06', 12, 6]);
+assert.equal((await page.locator('.ring-text').textContent()).replace(/\s+/g, ' '), '20/ 20 soru'); // yesterday's log is not today's
+await page.getByRole('button', { name: 'Geçmiş kayıtlar' }).click();
+await sheet().getByRole('button', { name: /Serbest Düşme, 12 soru/ }).click();
+await sheet().getByRole('button', { name: 'Sil' }).click();
+await sheet().getByRole('button', { name: 'Sil' }).click();
+await page.getByText('Kayıt silindi').waitFor();
+// today's log opens from the finished block too, and deleting it un-ticks the block (then put back)
+await page.locator('.block-card .result.link').click();
+assert.equal(await sheet().getByLabel('Çözülen').inputValue(), '20');
+await page.keyboard.press('Escape');
+st = await state();
+assert.equal(st.logs.length, 1);
+assert.equal(st.program['2026-12-07'][0].done, true);
+step('a log for yesterday: edited from the toast, deleted from "Geçmiş kayıtlar"; the block result opens its log');
 
 // 4. next day: the error is due; solve it
 await page.clock.setFixedTime(new Date('2026-12-08T09:00:00'));
@@ -96,10 +131,16 @@ assert.equal(await page.locator('.nav .badge').textContent(), '1');
 await page.locator('.error-card .thumb').waitFor();
 assert.match(await page.locator('.error-card .thumb').getAttribute('src'), /^data:image\/jpeg/);
 await shot('04-errors-due');
+await page.locator('.error-card .diff', { hasText: 'Zorluk 4/5' }).waitFor();
+await page.getByRole('combobox', { name: 'Zorluk' }).selectOption('zor');
+assert.equal(await page.locator('.error-card').count(), 1);
+await page.getByRole('combobox', { name: 'Zorluk' }).selectOption('2');
+assert.equal(await page.locator('.error-card').count(), 0);
+await page.getByRole('combobox', { name: 'Zorluk' }).selectOption('');
 await page.getByRole('button', { name: '✓ Çözdüm' }).click();
 st = await state();
 assert.equal(st.errors[0].due, '2026-12-11');
-step('due error re-solved, next due in 3 days');
+step('due error shows difficulty 4/5 and the difficulty filter works; re-solved, next due in 3 days');
 
 // 5. mock exam with mistakes tagged to topics
 await go('denemeler');

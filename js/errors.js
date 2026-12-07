@@ -38,6 +38,7 @@
         h('div', { class: 'row wrap' },
           h('span', { class: 'tag reason-' + e.reason }, F.reasonLabel(e.reason)),
           e.origin === 'deneme' && h('span', { class: 'tag' }, 'Deneme'),
+          e.difficulty && F.difficultyPips(e.difficulty),
           h('span', { class: 'steps', title: 'Tekrar aşaması' }, dots),
           e.status === 'acik' ? h('span', { class: 'meta' }, due ? 'Bugün tekrar' : `Tekrar: ${U.fmtDate(e.due)}`)
             : h('span', { class: 'meta' }, `Bitti ${U.fmtDate(e.closed)}`)),
@@ -58,6 +59,7 @@
 
   Screens.hatalar = () => {
     const ui = (App.ui.errors ||= { tab: 'bugun', subject: '', reason: '' });
+    ui.difficulty ||= '';
     const today = S.today();
     const all = Store.state.errors;
     const groups = {
@@ -67,7 +69,8 @@
     };
     let list = groups[ui.tab]
       .filter((e) => !ui.subject || (U.topic(e.topicId) && U.topic(e.topicId).s.id === ui.subject))
-      .filter((e) => !ui.reason || e.reason === ui.reason);
+      .filter((e) => !ui.reason || e.reason === ui.reason)
+      .filter((e) => !ui.difficulty || (ui.difficulty === 'zor' ? e.difficulty >= 4 : e.difficulty === +ui.difficulty));
     list = ui.tab === 'bitti' ? list.sort((a, b) => (a.closed < b.closed ? 1 : -1)) : list.sort((a, b) => (a.due < b.due ? -1 : 1));
 
     const usedSubjects = [...new Set(all.map((e) => U.topic(e.topicId) && U.topic(e.topicId).s.id).filter(Boolean))];
@@ -78,7 +81,9 @@
       h('select', { 'aria-label': 'Ders', onchange: (e) => { ui.subject = e.target.value; App.render(); } },
         h('option', { value: '' }, 'Tüm dersler'), usedSubjects.map((id) => h('option', { value: id, selected: ui.subject === id ? true : null }, U.subjectById[id].name))),
       h('select', { 'aria-label': 'Neden', onchange: (e) => { ui.reason = e.target.value; App.render(); } },
-        h('option', { value: '' }, 'Tüm nedenler'), F.REASONS.map(([k, l]) => h('option', { value: k, selected: ui.reason === k ? true : null }, l))));
+        h('option', { value: '' }, 'Tüm nedenler'), F.REASONS.map(([k, l]) => h('option', { value: k, selected: ui.reason === k ? true : null }, l))),
+      all.some((e) => e.difficulty) && h('select', { 'aria-label': 'Zorluk', onchange: (e) => { ui.difficulty = e.target.value; App.render(); } },
+        [['', 'Tüm zorluklar'], ['zor', 'Zor (4-5)'], ...F.DIFFICULTY.map((d) => [String(d), `Zorluk ${d}`])].map(([k, l]) => h('option', { value: k, selected: ui.difficulty === k ? true : null }, l))));
 
     const empty = {
       bugun: all.length ? 'Bugün tekrar edilecek soru yok.' : 'Yanlış yaptığın soruları ekle; unutmadan önce yeniden karşına çıkarırım.',

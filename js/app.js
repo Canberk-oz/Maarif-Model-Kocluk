@@ -76,6 +76,97 @@
     return box;
   };
 
+  // ---- account and sync ----
+  const ago = (iso) => {
+    if (!iso) return 'henüz eşitlenmedi';
+    const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+    if (m < 1) return 'az önce';
+    if (m < 60) return `${m} dk önce`;
+    const d = new Date(iso);
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return S.toISO(d) === S.today() ? `bugün ${hm}` : `${U.fmtDate(S.toISO(d))} ${hm}`;
+  };
+
+  App.openLogin = (create = false, email = '') => {
+    U.sheet(create ? 'Hesap oluştur' : 'Giriş yap', (close) => {
+      const mail = h('input', { type: 'email', autocomplete: 'username', required: true, value: email, placeholder: 'ornek@gmail.com' });
+      const pass = h('input', { type: 'password', autocomplete: create ? 'new-password' : 'current-password', required: true, minlength: create ? 8 : null });
+      const pass2 = create && h('input', { type: 'password', autocomplete: 'new-password', required: true });
+      const btn = h('button', { class: 'btn primary block', type: 'submit' }, create ? 'Hesap oluştur' : 'Giriş yap');
+      const form = h('form', { class: 'form', onsubmit: async (e) => {
+        e.preventDefault();
+        if (create && pass.value.length < 8) return showErr('Parola en az 8 karakter olsun.');
+        if (create && pass.value !== pass2.value) return showErr('Parolalar aynı değil.');
+        btn.disabled = true; btn.textContent = create ? 'Hesap oluşturuluyor…' : 'Giriş yapılıyor…';
+        try {
+          const r = await Sync.login(mail.value, pass.value, { create });
+          close();
+          const s = Sync.session();
+          U.toast((create ? 'Hesap oluşturuldu.' : 'Giriş yapıldı.') + (s && s.error ? ' ' + s.error : r && r.localChanged ? ' Veriler eşitlendi.' : ''));
+        } catch (x) {
+          showErr(x.message);
+          btn.disabled = false; btn.textContent = create ? 'Hesap oluştur' : 'Giriş yap';
+        }
+      } },
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'E-posta'), mail),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Parola'), pass),
+      create && h('label', { class: 'field' }, h('span', { class: 'label' }, 'Parola (tekrar)'), pass2),
+      create && h('p', { class: 'notice' }, h('span', {}, h('b', {}, 'Parolanı bir yere yaz. '),
+        'Veriler bu parolayla şifrelenir; unutursan buluttaki kopya açılamaz ve parola sıfırlanamaz. Cihazlardaki veriler yine durur.')),
+      btn);
+      const showErr = (msg) => { let el = form.querySelector('.form-error'); if (!el) { el = h('p', { class: 'form-error', role: 'alert' }); form.prepend(el); } el.textContent = msg; };
+      return form;
+    });
+  };
+
+  const accountSection = () => {
+    const box = h('div', { class: 'account' });
+    let unsub = null;
+    const render = () => {
+      if (box.dataset.drawn && !box.isConnected) { unsub(); return; }
+      box.dataset.drawn = '1';
+      if (!Sync.configured()) {
+        box.replaceChildren(h('p', { class: 'meta' }, 'Hesapla eşitleme bu sitede henüz kurulmadı.'));
+        return;
+      }
+      const s = Sync.session();
+      if (!s) {
+        box.replaceChildren(
+          h('p', { class: 'meta' }, 'Giriş yaparsan veriler telefon, bilgisayar ve tablet arasında kendiliğinden eşitlenir. Veriler gönderilmeden önce parolanla şifrelenir; sunucu içeriğini okuyamaz.'),
+          h('div', { class: 'row wrap' },
+            h('button', { class: 'btn primary', onclick: () => App.openLogin(false) }, 'Giriş yap'),
+            h('button', { class: 'btn ghost', onclick: () => App.openLogin(true) }, 'Hesap oluştur')));
+        return;
+      }
+      const line = Sync.running ? 'Eşitleniyor…' : s.error || `Son eşitleme: ${ago(s.last)}`;
+      box.replaceChildren(
+        h('p', { class: 'account-mail' }, h('b', {}, s.email)),
+        h('p', { class: 'meta sync-line' + (s.error && !Sync.running ? ' warn' : '') }, line),
+        h('div', { class: 'row wrap' },
+          s.needLogin
+            ? h('button', { class: 'btn primary', onclick: () => App.openLogin(false, s.email) }, 'Tekrar giriş yap')
+            : h('button', { class: 'btn primary', disabled: Sync.running ? true : null, onclick: () => Sync.run().catch(() => {}) }, 'Şimdi eşitle'),
+          h('button', { class: 'btn ghost', onclick: async () => {
+            const keep = await U.confirm('Çıkış yapılsın mı? Veriler bu cihazda kalır; buluttaki kopyan da durur.', 'Çıkış yap');
+            if (keep) { await Sync.logout(); U.toast('Çıkış yapıldı.'); }
+          } }, 'Çıkış yap')),
+        h('details', { class: 'more' }, h('summary', {}, 'Başka seçenekler'),
+          h('div', { class: 'stack' },
+            h('button', { class: 'btn ghost', onclick: async () => {
+              if (!(await U.confirm('Çıkış yapılsın ve bu cihazdaki veriler silinsin mi? Buluttaki kopya ve diğer cihazlar etkilenmez. (Ortak bilgisayarlar için)', 'Çıkış yap ve sil', true))) return;
+              await Sync.logout({ wipe: true }); U.toast('Çıkış yapıldı, bu cihazdaki veriler silindi.');
+            } }, 'Çıkış yap ve bu cihazdan sil'),
+            h('button', { class: 'btn ghost danger', onclick: async () => {
+              if (!(await U.confirm('Bulut hesabın ve buluttaki tüm verilerin silinsin mi? Cihazlardaki veriler kalır ama artık eşitlenmez.', 'Devam', true))) return;
+              if (!(await U.confirm('Emin misin? Bu geri alınamaz.', 'Hesabı sil', true))) return;
+              try { await Sync.deleteAccount(); U.toast('Bulut hesabı silindi.'); } catch (x) { U.toast('Silinemedi: ' + x.message); }
+            } }, 'Bulut hesabını sil'))));
+    };
+    unsub = Sync.onStatus(render);
+    render();
+    return box;
+  };
+
   App.openSettings = () => {
     U.sheet('Ayarlar', (close) => {
       const st = Store.state;
@@ -87,7 +178,8 @@
         try {
           const data = Store.parseBackup(await f.text());
           const n = (data.state.logs || []).length;
-          if (!(await U.confirm(`Yedek (${(data.exportedAt || '').slice(0, 10)}, ${n} soru kaydı) yüklensin mi? Bu telefondaki mevcut veriler silinip yedekteki veriler gelecek.`, 'Yükle', true))) return;
+          const everywhere = Sync.loggedIn() ? ' Hesabına bağlı diğer cihazlarda da aynısı olur.' : '';
+          if (!(await U.confirm(`Yedek (${(data.exportedAt || '').slice(0, 10)}, ${n} soru kaydı) yüklensin mi? Bu cihazdaki mevcut veriler silinip yedekteki veriler gelecek.${everywhere}`, 'Yükle', true))) return;
           await Store.importData(data);
           close(); U.toast('Yedek geri yüklendi.');
         } catch (x) { U.toast('Yüklenemedi: ' + x.message); }
@@ -95,11 +187,13 @@
       } });
       return h('div', { class: 'form' },
         h('div', { class: 'field' }, h('span', { class: 'label' }, 'Görünüm'), themePicker()),
+        h('h3', {}, 'Hesap ve eşitleme'),
+        accountSection(),
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınav tarihi'), exam,
           h('span', { class: 'hint' }, `Sınava ${S.diffDays(S.today(), st.settings.examDate)} gün var. 2028 tarihi henüz açıklanmadı; açıklanınca buradan güncelle.`)),
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınıfım'), grade),
         h('h3', {}, 'Yedek'),
-        h('p', { class: 'meta' }, `Veriler yalnızca bu telefonda durur. Telefon değişirse ya da tarayıcı verileri silinirse kaybolur. ${st.settings.lastBackup ? 'Son yedek: ' + U.fmtDateLong(st.settings.lastBackup) + '.' : 'Henüz yedek alınmadı.'}`),
+        h('p', { class: 'meta' }, `${Sync.loggedIn() ? 'Veriler hesabınla eşitleniyor; yine de ara sıra dosya yedeği almak iyi olur.' : 'Veriler yalnızca bu cihazda durur. Cihaz değişirse ya da tarayıcı verileri silinirse kaybolur.'} ${st.settings.lastBackup ? 'Son yedek: ' + U.fmtDateLong(st.settings.lastBackup) + '.' : 'Henüz yedek alınmadı.'}`),
         h('div', { class: 'row wrap' },
           h('button', { class: 'btn primary', onclick: () => Store.exportData() }, 'Yedek al (dosya indir)'),
           file, h('label', { for: 'import-in', class: 'btn ghost', role: 'button', tabindex: 0, onkeydown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); file.click(); } } }, 'Yedeği geri yükle')),
@@ -109,7 +203,7 @@
         h('p', { class: 'meta' }, window.EXAM.statusNote, ' Konular: ', window.CURRICULUM.note),
         h('h3', {}, 'Tehlikeli bölge'),
         h('button', { class: 'btn danger ghost', onclick: async () => {
-          if (!(await U.confirm('Bütün kayıtların (soru, program, hata defteri, denemeler) silinecek. Önce yedek almanı öneririm.', 'Devam', true))) return;
+          if (!(await U.confirm(`Bütün kayıtların (soru, program, hata defteri, denemeler) silinecek${Sync.loggedIn() ? ', hesabına bağlı tüm cihazlarda' : ''}. Önce yedek almanı öneririm.`, 'Devam', true))) return;
           if (!(await U.confirm('Gerçekten her şey silinsin mi? Bu geri alınamaz.', 'Her şeyi sil', true))) return;
           await Store.resetAll(); close(); U.toast('Tüm veriler silindi.');
         } }, 'Tüm verileri sil'));
@@ -149,7 +243,9 @@
         : h('p', { class: 'meta' }, ios
           ? 'iPhone/iPad: Safari\'de alttaki Paylaş düğmesi → "Ana Ekrana Ekle".'
           : 'Tarayıcı menüsünden (⋮) "Ana ekrana ekle" ya da "Uygulamayı yükle" seç.'),
-      ios && h('p', { class: 'notice' }, h('span', {}, h('b', {}, 'Önemli: '), 'iPhone\'da ana ekrandaki uygulama Safari\'deki verileri görmez. Önce burada "Yedek al", sonra ana ekrandaki uygulamayı açıp Ayarlar → "Yedeği geri yükle" ile aynı dosyayı yükle. Ondan sonra hep ana ekrandaki uygulamayı kullan.')));
+      ios && h('p', { class: 'notice' }, h('span', {}, h('b', {}, 'Önemli: '), Sync.configured()
+        ? 'iPhone/iPad\'de ana ekrandaki uygulama Safari\'deki verileri görmez. Ana ekrandaki uygulamada da hesabınla giriş yap; veriler gelir.'
+        : 'iPhone\'da ana ekrandaki uygulama Safari\'deki verileri görmez. Önce burada "Yedek al", sonra ana ekrandaki uygulamayı açıp Ayarlar → "Yedeği geri yükle" ile aynı dosyayı yükle. Ondan sonra hep ana ekrandaki uygulamayı kullan.')));
   };
 
   App.start = () => {
@@ -170,6 +266,7 @@
     setInterval(() => { if (S.today() !== day) { day = S.today(); App.render(); } }, 60000);
     App.render();
     App.registerSW();
+    Sync.start();
   };
   document.addEventListener('DOMContentLoaded', App.start);
 })();

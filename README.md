@@ -19,13 +19,15 @@ YKS 2028'e (Türkiye Yüzyılı Maarif Modeli'nin ilk lise kuşağı) hazırlana
 - **Hafta özeti:** planlanan ve yapılan, günlere ve derslere göre soru, hata defteri, deneme neti, ilerleyen konular, en çok yanlış. Kendine bir not bırakırsın; not gelecek haftanın özetinde karşına çıkar.
 - **İstatistik (📊):** son 12 haftanın günlük soru takvimi, haftalık soru ve hedef, okulun önüne geçtiğin derslerde ilerleme ve bitiş tahmini, derslere göre doğruluk, müfredatın ne kadarına başlandığı, hata nedenleri.
 - **Konular:** 2026 Maarif programlarındaki tüm konular (TYT + AYT-SAY). Durum, kaydettiğin sorulara göre hesaplanır (Başlanmadı → Öğreniliyor → Pekişiyor → Sağlam).
-- **Hızlı kayıt (+):** çözülen, doğru ve yanlış sayısını 10 saniyede kaydet.
-- **Hatalar:** yanlış sorular (fotoğrafıyla), nedenleriyle birlikte; 1, 3, 7 ve 21 gün sonra yeniden çözmen için karşına çıkar. Üst üste iki kez doğru çözülen soru defterden çıkar.
+- **Hızlı kayıt (+):** çözülen, doğru ve yanlış sayısını 10 saniyede kaydet. Yanlış yazdıysan kaydettikten sonraki "Düzenle"ye, Bugün'deki kayda ya da "Geçmiş kayıtlar"a dokunarak düzeltir ya da silersin; dünkü bir kaydı da tarih seçerek girebilirsin.
+- **Hatalar:** yanlış sorular (fotoğrafıyla), nedenleri ve isteğe bağlı 1-5 zorlukla birlikte (zorluğa göre süzülebilir); 1, 3, 7 ve 21 gün sonra yeniden çözmen için karşına çıkar. Üst üste iki kez doğru çözülen soru defterden çıkar.
 - **Denemeler:** netleri gir, her yanlışı konusuna ve nedenine bağla, "net kaybı nereden?" analizini gör.
 
 **Görünüm (Ayarlar > Görünüm):** dört renk (Yaprak, Okyanus, Lavanta, Şeftali) ve Açık / Koyu / Telefona göre. Varsayılan açık tema.
 
-Veriler yalnızca telefonun tarayıcısında saklanır (sunucu yok). **Ayarlar > Yedek al** ile düzenli yedek al.
+**Hesap ve eşitleme (Ayarlar):** telefon, bilgisayar ve tablet aynı verileri kullanır. Veriler cihazda parolayla şifrelenip kendi Supabase projene gider; sunucu içeriği okuyamaz. Kurulum: [docs/ESITLEME.md](docs/ESITLEME.md). Bilgisayarda ve yatay tablette menü solda durur.
+
+Hesapla giriş yapılmadıysa veriler yalnızca cihazın tarayıcısında saklanır (sunucu yok). **Ayarlar > Yedek al** ile düzenli yedek al.
 
 ## Dosyalar
 - `index.html`, `css/`, `js/`: uygulama (derleme adımı yok, düz JavaScript)
@@ -40,9 +42,11 @@ Veriler yalnızca telefonun tarayıcısında saklanır (sunucu yok). **Ayarlar >
 ```bash
 node tests/stats.test.mjs      # hesaplama mantığı
 node tests/planner.test.mjs    # Hazırla
+node tests/merge.test.mjs      # cihazlar arası birleştirme
 node tests/sw-list.test.mjs    # çevrimdışı önbellek listesi ve sürümü
 node tests/smoke.mjs           # uçtan uca (Playwright, telefon görünümü, yerel http sunucusuyla)
 node tests/offline.mjs         # internet yokken açılış
+node tests/sync.mjs            # iki cihaz arasında eşitleme (sahte Supabase ile)
 SMOKE_URL=https://canberk-oz.github.io/Maarif-Model-Kocluk/ node tests/smoke.mjs  # yayındaki sitede
 node scripts/validate-data.mjs # konu verisi
 ```

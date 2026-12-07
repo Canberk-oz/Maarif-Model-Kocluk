@@ -17,7 +17,8 @@
         b.topicId && big && h('div', { class: 'meta' }, U.topicPath(b.topicId)),
         b.note && h('div', { class: 'meta' }, b.note),
         b.why && !b.done && !quiet && h('div', { class: 'why' }, b.why),
-        log && h('div', { class: 'result' }, `${log.solved} soru · ${log.correct} doğru · ${log.wrong} yanlış`)),
+        log && h('button', { type: 'button', class: 'result link', title: 'Kaydı düzenle', onclick: () => F.openLog({ existing: log }) },
+          `${log.solved} soru · ${log.correct} doğru · ${log.wrong} yanlış`, U.icon('pencil'))),
       b.done
         ? h('button', { class: 'btn small ghost done-btn', 'aria-label': 'Tamamlandı, geri al', title: 'Geri al', onclick: () => F.undoBlock(week, b) }, U.icon('check'))
         : h('button', { class: 'btn primary' + (big ? '' : ' small'), onclick: () => F.completeBlock(week, b) }, 'Yaptım'));
@@ -63,7 +64,7 @@
     const reviewWeek = App.pendingReview();
     const hasData = st.logs.length + st.errors.length + st.denemeler.length > 0;
     const lastBackup = st.settings.lastBackup;
-    const needBackup = !!hasData && S.diffDays(lastBackup || st.settings.createdAt, today) >= 7;
+    const needBackup = !!hasData && !Sync.loggedIn() && S.diffDays(lastBackup || st.settings.createdAt, today) >= 7;
 
     const weekStrip = h('ol', { class: 'week-strip', 'aria-label': 'Bu hafta çalıştığın günler' }, U.DAYS_SHORT.map((d, i) =>
       h('li', { class: (perDay[i] ? 'on' : '') + (i === wd ? ' today' : '') + (i > wd ? ' later' : ''), title: `${U.DAYS[i]}: ${perDay[i]} soru` },
@@ -112,10 +113,8 @@
       due.length > 0 && h('h2', {}, 'Hata tekrarı'),
       due.length > 0 && rowLink(h('span', {}, h('b', {}, `${due.length} soru`), ' tekrar bekliyor'), () => { (App.ui.errors ||= { tab: 'bugun', subject: '', reason: '' }).tab = 'bugun'; location.hash = '#/hatalar'; }, 'arrow', 'due'),
 
-      todayLogs.length > 0 && h('div', {},
-        h('h2', {}, 'Bugünkü kayıtlar'),
-        h('ul', { class: 'loglist' }, todayLogs.map((l) => h('li', {},
-          h('span', { class: 'grow' }, U.topicName(l.topicId)),
-          h('span', { class: 'meta nowrap' }, `${l.solved} soru · ${l.correct}D ${l.wrong}Y`))))));
+      todayLogs.length > 0 && h('h2', {}, 'Bugünkü kayıtlar'),
+      todayLogs.length > 0 && h('ul', { class: 'loglist' }, todayLogs.map((l) => F.logRow(l))),
+      st.logs.length > todayLogs.length && h('button', { class: 'link history-link', onclick: () => F.openLogHistory() }, 'Geçmiş kayıtlar'));
   };
 })();
