@@ -21,6 +21,7 @@
   };
 
   App.render = () => {
+    App.applyTheme(); // also after a backup is restored
     const route = current();
     const main = document.getElementById('main');
     const scroll = window.scrollY;
@@ -44,6 +45,37 @@
     document.title = `${ALL.find((x) => x[0] === route)[1]} · Çalışma Koçu`;
   };
 
+  // ---- colour theme ----
+  App.THEMES = [['yaprak', 'Yaprak'], ['okyanus', 'Okyanus'], ['lavanta', 'Lavanta'], ['seftali', 'Şeftali']];
+  App.MODES = [['acik', 'Açık'], ['koyu', 'Koyu'], ['oto', 'Telefona göre']];
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  App.applyTheme = () => {
+    const t = Store.state.settings.theme || {};
+    const root = document.documentElement;
+    const mode = t.mode || 'acik';
+    root.dataset.color = t.color || 'yaprak';
+    root.dataset.mode = mode === 'koyu' || (mode === 'oto' && darkQuery.matches) ? 'dark' : 'light';
+    try { localStorage.setItem('koc.theme', JSON.stringify({ color: root.dataset.color, mode })); } catch (e) { /* private mode */ }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = getComputedStyle(root).getPropertyValue('--surface-2').trim();
+  };
+  darkQuery.addEventListener('change', App.applyTheme);
+
+  const themePicker = () => {
+    const box = h('div', { class: 'theme-pick' });
+    const render = () => {
+      const t = Store.state.settings.theme || {};
+      const set = (patch) => { Store.update((s) => { s.settings.theme = { color: 'yaprak', mode: 'acik', ...s.settings.theme, ...patch }; }); App.applyTheme(); render(); };
+      box.replaceChildren(
+        h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Renk' }, App.THEMES.map(([id, name]) => h('button', {
+          type: 'button', role: 'radio', class: 'swatch', 'data-swatch': id, 'aria-checked': String((t.color || 'yaprak') === id), onclick: () => set({ color: id }),
+        }, h('span', { class: 'sw-dot', 'aria-hidden': 'true' }), h('span', {}, name)))),
+        U.chips(App.MODES, t.mode || 'acik', (v) => set({ mode: v }), { label: 'Açık / koyu' }));
+    };
+    render();
+    return box;
+  };
+
   App.openSettings = () => {
     U.sheet('Ayarlar', (close) => {
       const st = Store.state;
@@ -62,6 +94,7 @@
         e.target.value = '';
       } });
       return h('div', { class: 'form' },
+        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Görünüm'), themePicker()),
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınav tarihi'), exam,
           h('span', { class: 'hint' }, `Sınava ${S.diffDays(S.today(), st.settings.examDate)} gün var. 2028 tarihi henüz açıklanmadı; açıklanınca buradan güncelle.`)),
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Sınıfım'), grade),

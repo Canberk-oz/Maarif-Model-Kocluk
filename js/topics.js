@@ -24,6 +24,7 @@
         h('div', { class: 'row wrap' },
           h('span', { class: 'status-pill s-' + status }, S.STATUS[status]),
           h('span', { class: 'meta' }, stats ? `${stats.solved} soru · %${acc} doğru · ${stats.openErrors} açık hata` : 'Henüz soru kaydı yok')),
+        (() => { const rv = P.reviewInfo(stats, S.today()); return rv && h('div', { class: 'meta' }, rv.due ? 'Tekrar zamanı geldi: Hazırla bu hafta ekler.' : `Sonraki tekrar: ${U.fmtDate(rv.next)}`); })(),
         h('label', { class: 'switch' },
           h('input', { type: 'checkbox', checked: school, onchange: (e) => { Store.update((s) => { s.topics[id] = { ...(s.topics[id] || {}), school: e.target.checked }; }); } }),
           h('span', {}, 'Okulda işlendi')),

@@ -213,6 +213,25 @@ test('weekly goal is spread over the question blocks, keeping the pace ratios', 
   assert.equal(run(st).goal, 400);
 });
 
+test('settled topics come back for review: Pekişiyor after 2 weeks, Sağlam after a month', () => {
+  const st = blank();
+  const log = (id, date, topicId, solved, correct) => ({ id, date, topicId, solved, correct, wrong: solved - correct });
+  st.logs = [
+    log('a', '2026-11-02', 'mat-9-1-1', 60, 55), // Sağlam, 35 days ago -> due (even though earlier years are off)
+    log('b', '2026-11-27', 'mat-11-1-1', 40, 30), // Pekişiyor, 10 days ago -> not yet
+    log('c', '2026-11-20', 'fiz-11-1-1', 40, 30), // Pekişiyor, 17 days ago -> due
+  ];
+  const mat = curriculum.subjects.find((s) => s.id === 'mat');
+  const stats = { 'mat-11-1-1': { solved: 40, correct: 30, wrong: 10, recentSolved: 40, recentCorrect: 30, openErrors: 0, last: '2026-11-27' } };
+  assert.deepEqual(P.reviewInfo(stats['mat-11-1-1'], WEEK), { next: '2026-12-11', due: false, since: 10 });
+  const r = run(st);
+  const rev = r.blocks.filter((b) => /Tekrar zamanı/.test(b.why || ''));
+  assert.deepEqual(rev.map((b) => b.topicId).sort(), ['fiz-11-1-1', 'mat-9-1-1']);
+  assert.match(rev.find((b) => b.topicId === 'mat-9-1-1').why, /35 gün önce çalıştın/);
+  assert.ok(!r.blocks.some((b) => b.topicId === 'mat-11-1-1' && /Tekrar zamanı/.test(b.why || '')));
+  assert.ok(mat);
+});
+
 test('weak and stale topics get their reasons', () => {
   const st = blank();
   const weak = findTopic('fiz', 'Serbest Düşme');
@@ -223,7 +242,7 @@ test('weak and stale topics get their reasons', () => {
   ];
   const c = run(st).candidates.fiz;
   assert.match(c.find((x) => x.topicId === weak).why, /%50 doğru/);
-  assert.match(c.find((x) => x.topicId === stale).why, /27 gündür çalışılmadı/);
+  assert.match(run(st).blocks.find((b) => b.topicId === stale).why, /Tekrar zamanı: 27 gün önce çalıştın/);
 });
 
 test('a subject at most once a day when avoidable; a topic at most twice a week', () => {

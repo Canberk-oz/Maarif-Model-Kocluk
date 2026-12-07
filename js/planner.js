@@ -111,6 +111,16 @@
     return { topics, count, total: topics.length, marked, unit: at ? at.u : null };
   };
 
+  // spaced review of settled topics: "Pekişiyor" after 2 weeks, "Sağlam" after a month without study
+  P.REVIEW = { pekisiyor: 14, saglam: 30 };
+  P.reviewInfo = (st, today) => {
+    const status = S.topicStatus(st);
+    const days = P.REVIEW[status];
+    if (!days || !st || !st.last) return null;
+    const next = S.addDays(st.last, days);
+    return { next, due: next <= today, since: S.diffDays(st.last, today) };
+  };
+
   // the reasons a started/covered topic deserves time, with a score
   const rate = (st, today) => {
     const status = S.topicStatus(st);
@@ -134,7 +144,7 @@
     const covered = new Set(fr.topics.slice(0, fr.count).map((x) => x.t.id));
     const graded = subject.units.some((u) => u.grade);
     let order = 0;
-    const pek = [], onceki = [], onden = [];
+    const pek = [], onceki = [], onden = [], review = [];
     for (const u of subject.units) for (const t of u.topics) {
       order++;
       if (exclude.includes(t.id)) continue;
@@ -142,6 +152,8 @@
       const r = rate(st, today);
       if (denemeWrong[t.id]) { r.score += Math.min(6, 2 * denemeWrong[t.id]); r.why.push(`Denemede ${denemeWrong[t.id]} yanlış`); }
       const item = (score, why) => ({ topicId: t.id, score, why: why.join(' · '), status: r.status, order });
+      const rv = P.reviewInfo(st, today);
+      if (rv && rv.due) { review.push({ topicId: t.id, since: rv.since, over: S.diffDays(rv.next, today), why: [`Tekrar zamanı: ${rv.since} gün önce çalıştın`, ...r.why.filter((x) => !/gündür/.test(x))].join(' · '), order }); continue; }
       if (!graded) { // Türkçe: every topic, weakest first
         if (!started(t.id)) pek.push(item(r.score + 1, ['Henüz başlanmadı', ...r.why]));
         else pek.push(item(r.score, r.why));
@@ -165,6 +177,7 @@
     }
     const byScore = (a, b) => b.score - a.score || a.order - b.order;
     pek.sort(byScore); onceki.sort(byScore);
+    review.sort((a, b) => b.over - a.over || a.order - b.order);
     // deadline pace: unstarted topics left in this grade / weeks until the target date
     const remaining = fr.topics.filter((x) => !started(x.t.id) && !covered.has(x.t.id) && !isSchool(state, x.t.id)).length;
     let needPerWeek = 0, weeksLeft = null;
@@ -172,7 +185,7 @@
       weeksLeft = Math.ceil(S.diffDays(week, aim.until) / 7);
       needPerWeek = weeksLeft > 0 ? Math.ceil(remaining / weeksLeft) : remaining;
     }
-    return { pek, onceki, onden, frontier: fr, remaining, needPerWeek, weeksLeft };
+    return { pek, onceki, onden, review, frontier: fr, remaining, needPerWeek, weeksLeft };
   };
 
   // progress toward "finish this grade by `until`": topics covered by school or started, and the
@@ -310,7 +323,7 @@
     }
     const usable = (id) => {
       const p = pools[id];
-      return pins.some((t) => topicSubject(t) === id) || (p.aim.pekistir && p.pek.length) || (p.aim.onden && p.onden.length) || (p.aim.onceki && p.onceki.length);
+      return pins.some((t) => topicSubject(t) === id) || p.review.length || (p.aim.pekistir && p.pek.length) || (p.aim.onden && p.onden.length) || (p.aim.onceki && p.onceki.length);
     };
     for (const id of enabled) if (!usable(id)) notes.push(`${pools[id].subject.name}: bu hedeflerle planlanacak konu yok. Hedeflerini değiştir ya da okulda işlenen üniteleri işaretle.`);
     const active = enabled.filter(usable);
@@ -326,7 +339,7 @@
     const picks = {}; // subjectId -> blocks without a day (pairs carry a `pair` key)
     let pairNo = 0;
     for (const id of active) {
-      const { pek, onceki, onden, aim, frontier, needPerWeek, remaining, weeksLeft, subject } = pools[id];
+      const { pek, onceki, onden, review, aim, frontier, needPerWeek, remaining, weeksLeft, subject } = pools[id];
       const target = P.target(state, id, prefs.block, topicSubject);
       const B = prefs.block;
       const out = [];
@@ -341,6 +354,11 @@
         if (left <= 0) break;
         if (!(stats[t] && stats[t].solved) && left >= 2) { pair(t, 'Senin seçimin · yeni konu: önce konuyu çalış', 'Senin seçimin · konu çalışmasından sonra soru'); left -= 2; }
         else { out.push({ kind: 'soru', topicId: t, target, minutes: B, why: 'Senin seçimin' }); left--; }
+      }
+      // settled topics due for review: one block a week per subject (two with plenty of time)
+      for (const r of review.slice(0, left >= 8 ? 2 : left >= 2 ? 1 : 0)) {
+        out.push({ kind: 'soru', topicId: r.topicId, target, minutes: B, why: r.why });
+        left--;
       }
       // shares between the aims
       const pekOn = aim.pekistir && pek.length > 0;

@@ -293,6 +293,26 @@ assert.deepEqual({ ...after, settings: { ...after.settings, lastBackup: null } }
 assert.equal(await page.evaluate(async () => Object.keys(await Store.allPhotos()).length), 1);
 step('export, delete all, import: state and photo restored');
 
+// 8. themes: light by default (even on a dark phone), colour and mode are kept after a reload
+const theme = () => page.evaluate(() => [document.documentElement.dataset.color, document.documentElement.dataset.mode, document.querySelector('meta[name="theme-color"]').content]);
+await page.emulateMedia({ colorScheme: 'dark' });
+assert.deepEqual((await theme()).slice(0, 2), ['yaprak', 'light']);
+await page.getByRole('button', { name: 'Ayarlar ve yedek' }).click();
+await sheet().getByRole('radio', { name: 'Okyanus' }).click();
+await sheet().getByRole('radio', { name: 'Koyu' }).click();
+assert.deepEqual(await theme(), ['okyanus', 'dark', '#181d24']);
+await page.reload();
+await page.locator('.greet').waitFor();
+assert.deepEqual(await theme(), ['okyanus', 'dark', '#181d24']);
+await page.getByRole('button', { name: 'Ayarlar ve yedek' }).click();
+await sheet().getByRole('radio', { name: 'Telefona göre' }).click();
+assert.equal((await theme())[1], 'dark');
+await page.emulateMedia({ colorScheme: 'light' });
+await page.waitForFunction(() => document.documentElement.dataset.mode === 'light', null, { timeout: 3000 });
+st = await state();
+assert.deepEqual(st.settings.theme, { color: 'okyanus', mode: 'oto' });
+step('themes: light by default, Okyanus + Koyu kept after reload, "Telefona göre" follows the phone');
+
 assert.deepEqual(problems, [], 'console errors: ' + problems.join('\n'));
 step('no console errors');
 await browser.close();

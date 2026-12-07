@@ -3,8 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#eef7f0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e1912" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef7f0">
+  <script>
+    // colour theme before the first paint (see App.applyTheme in js/app.js)
+    try {
+      var t = JSON.parse(localStorage.getItem('koc.theme') || '{}'), m = t.mode || 'acik';
+      document.documentElement.dataset.color = t.color || 'yaprak';
+      document.documentElement.dataset.mode = m === 'koyu' || (m === 'oto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    } catch (e) {}
+  </script>
   <meta name="description" content="YKS 2028 için kişisel çalışma takibi: haftalık program, soru takibi, hata defteri, deneme analizi.">
   <title>Çalışma Koçu</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">

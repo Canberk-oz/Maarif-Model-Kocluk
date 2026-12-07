@@ -5,7 +5,7 @@ YKS 2028'e (Türkiye Yüzyılı Maarif Modeli'nin ilk lise kuşağı) hazırlana
 **Aç:** https://canberk-oz.github.io/Maarif-Model-Kocluk/. Ana ekrana eklenince uygulama gibi açılır ve internet olmadan da çalışır (Ayarlar > Ana ekrana ekle). iPhone'da ana ekrandaki uygulama Safari'deki verileri görmez: önce yedek al, sonra uygulamada geri yükle.
 
 ## Ne yapar
-- **Bugün:** günün program blokları, bugün tekrar edilecek hatalar, sınava kalan gün.
+- **Bugün:** bugünkü soru halkası, haftanın günleri ve haftalık hedef, sıradaki blok, tekrar bekleyen hatalar.
 - **Program:** haftalık plan; her güne konu, soru hedefi, deneme veya hata tekrarı ekle. Geçen haftayı kopyala, planlanan ve yapılanı karşılaştır.
 - **Hazırla:** önce **"Hedefin ne?"** diye sorar, her ders için ayrı:
   - **Okuldakini pekiştir:** okulun işlediği konular (işaretlemediysen tarihe göre tahmin edilir), zayıftan güçlüye.
@@ -14,13 +14,16 @@ YKS 2028'e (Türkiye Yüzyılı Maarif Modeli'nin ilk lise kuşağı) hazırlana
   - Pekiştirme ↔ önden gitme dengesini uygulama önerir (okuldaki konuların ne kadarı henüz pekişmediyse o kadar çok pekiştirme), sen değiştirebilirsin.
   - **Bu hafta mutlaka olsun:** istediğin konuları seç, önce onlar girer.
   - **Haftalık soru hedefi:** önceki haftanın %90'ını tutturduysan %10 artar, %60'ın altındaysa düşer; sen de değiştirebilirsin. Hedef, soru bloklarına hızına göre dağıtılır; Bugün, Program, haftalık özet ve İstatistik'te görünür.
-  - Ayrıca deneme günü, tekrar zamanı gelen hatalar ve her gün paragraf. Her bloğun nedeni yazar. Geçen hafta blokların %60'ından azı yapıldıysa program hafifler.
+  - **Konu tekrarı:** "Pekişiyor" bir konu 2 hafta, "Sağlam" bir konu 1 ay çalışılmazsa kısa bir soru tekrarı olarak geri gelir (konu kartında "Sonraki tekrar" yazar).
+  - Ayrıca deneme günü, tekrar zamanı gelen hatalar ve her gün paragraf (Türkçe seçilmese de). Her bloğun nedeni yazar. Geçen hafta blokların %60'ından azı yapıldıysa program hafifler.
 - **Hafta özeti:** planlanan ve yapılan, günlere ve derslere göre soru, hata defteri, deneme neti, ilerleyen konular, en çok yanlış. Kendine bir not bırakırsın; not gelecek haftanın özetinde karşına çıkar.
 - **İstatistik (📊):** son 12 haftanın günlük soru takvimi, haftalık soru ve hedef, okulun önüne geçtiğin derslerde ilerleme ve bitiş tahmini, derslere göre doğruluk, müfredatın ne kadarına başlandığı, hata nedenleri.
 - **Konular:** 2026 Maarif programlarındaki tüm konular (TYT + AYT-SAY). Durum, kaydettiğin sorulara göre hesaplanır (Başlanmadı → Öğreniliyor → Pekişiyor → Sağlam).
 - **Hızlı kayıt (+):** çözülen, doğru ve yanlış sayısını 10 saniyede kaydet.
 - **Hatalar:** yanlış sorular (fotoğrafıyla), nedenleriyle birlikte; 1, 3, 7 ve 21 gün sonra yeniden çözmen için karşına çıkar. Üst üste iki kez doğru çözülen soru defterden çıkar.
 - **Denemeler:** netleri gir, her yanlışı konusuna ve nedenine bağla, "net kaybı nereden?" analizini gör.
+
+**Görünüm (Ayarlar > Görünüm):** dört renk (Yaprak, Okyanus, Lavanta, Şeftali) ve Açık / Koyu / Telefona göre. Varsayılan açık tema.
 
 Veriler yalnızca telefonun tarayıcısında saklanır (sunucu yok). **Ayarlar > Yedek al** ile düzenli yedek al.
 

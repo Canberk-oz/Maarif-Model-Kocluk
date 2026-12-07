@@ -6,7 +6,7 @@
 
   const defaults = () => ({
     schemaVersion: SCHEMA,
-    settings: { examDate: window.EXAM.estimatedDate, grade: 11, lastBackup: null, createdAt: S.today(), plan: P.prefs(null), denemeCounts: {} },
+    settings: { examDate: window.EXAM.estimatedDate, grade: 11, lastBackup: null, createdAt: S.today(), plan: P.prefs(null), denemeCounts: {}, theme: { color: 'yaprak', mode: 'acik' } },
     topics: {},
     logs: [],
     program: {},
