@@ -47,6 +47,10 @@
           due && h('button', { class: 'btn small ok', onclick: () => App.attemptError(e.id, true) }, '✓ Çözdüm'),
           due && h('button', { class: 'btn small ghost', onclick: () => App.attemptError(e.id, false) }, '✗ Yine yapamadım'),
           h('button', { class: 'btn small ghost', onclick: () => F.openError({ existing: e }) }, 'Düzenle'),
+          e.status === 'acik' && Sync.loggedIn() && Groups.ids().length > 0 && h('button', { class: 'btn small ghost', onclick: async () => {
+            const photo = e.hasPhoto ? await Store.getPhoto(e.id) : null;
+            Groups.openAsk({ topicId: e.topicId, text: [e.note, e.source].filter(Boolean).join('\n'), photo });
+          } }, 'Gruba sor'),
           h('button', { class: 'btn small ghost danger', onclick: async () => {
             if (!(await U.confirm('Bu hata kaydı silinsin mi?', 'Sil', true))) return;
             if (e.hasPhoto) await Store.delPhoto(e.id);

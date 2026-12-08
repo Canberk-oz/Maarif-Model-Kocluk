@@ -18,12 +18,14 @@ const state = () => ({
   denemeler: [],
   reviews: { '2026-11-30': { note: 'iyi' } },
   goals: { '2026-12-07': 300 },
+  groups: { 'g-1': { secret: 's', name: 'Sayısalcılar', me: 'Ali', at: '2026-12-01T10:00:00.000Z' } },
 });
 
 test('explode/implode round trip keeps the state, array order and device-only settings', () => {
   const st = state();
   const map = M.explode(st, { e1: 'h1' });
   assert.ok(map['log/a'] && map['week/2026-12-07'] && map['set/grade'] === 11 && map['photo/e1'] === 'h1');
+  assert.equal(map['group/g-1'].name, 'Sayısalcılar');
   assert.equal(map['set/theme'], undefined);
   assert.equal(map['set/lastBackup'], undefined);
   const { state: back, photos } = M.implode(map, st);

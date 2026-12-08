@@ -17,7 +17,9 @@
 
   Sync.configured = () => !!(cfg().url && cfg().key);
   Sync.loggedIn = () => !!(Sync.configured() && session && session.refresh && session.key);
-  Sync.session = () => session && { email: session.email, last: session.last, error: session.error, needLogin: !!session.needLogin };
+  Sync.session = () => session && { email: session.email, last: session.last, error: session.error, needLogin: !!session.needLogin, quota: !!session.quota };
+  Sync.uid = () => session && session.uid;
+  Sync.QUOTA = 150 * 1024 * 1024; // photo space per person (supabase/groups.sql)
   Sync.onStatus = (fn) => { Sync.listeners.push(fn); return () => { Sync.listeners = Sync.listeners.filter((x) => x !== fn); }; };
 
   // ---- crypto ----
@@ -102,11 +104,15 @@
     }
   };
 
+  Sync.authed = (path, opts) => authed(path, opts);
+  Sync.bytes = { b64, unb64, hex, enc, dec };
+
   // ---- account ----
   const authError = (e, create) => {
     if (!e.status) return 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.';
     if (e.code === 'user_already_exists' || /already registered/i.test(e.message)) return 'Bu e-posta ile zaten bir hesap var: "Giriş yap"ı kullan.';
     if (e.code === 'signup_disabled' || /signups not allowed/i.test(e.message)) return 'Yeni hesap açma kapalı (Supabase ayarı).';
+    if (create && e.status === 403) return e.message; // the invite check (supabase/groups.sql) says why
     if (e.code === 'email_address_invalid' || /invalid.*email|email.*invalid/i.test(e.message)) return 'E-posta adresi geçersiz.';
     if (e.code === 'email_not_confirmed') return 'E-posta onayı bekleniyor: Supabase\'de "Confirm email" kapalı olmalı.';
     if (!create && (e.status === 400 || e.code === 'invalid_credentials')) return 'E-posta ya da parola yanlış.';
@@ -114,13 +120,16 @@
     return 'Olmadı: ' + e.message;
   };
 
-  Sync.login = async (email, password, { create = false } = {}) => {
+  // invite: '<group id>.<proof>' (js/groups.js), required to create an account
+  Sync.login = async (email, password, { create = false, invite = null } = {}) => {
     if (!Sync.configured()) throw new Error('Eşitleme kurulmadı.');
     email = email.trim().toLowerCase();
     const { authPass, encKey } = await Sync.derive(email, password);
     let j;
     try {
-      j = await api(create ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email, password: authPass } });
+      const body = { email, password: authPass };
+      if (create && invite) body.data = { invite };
+      j = await api(create ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body });
     } catch (e) { throw new Error(authError(e, create)); }
     if (!j || !j.access_token) throw new Error('Hesap açıldı ama oturum başlamadı: Supabase\'de "Confirm email" kapalı olmalı.');
     const fresh = !session || session.email !== email;
@@ -134,6 +143,11 @@
   };
 
   Sync.logout = async ({ wipe = false } = {}) => {
+    if (!wipe) { // keep the photos on this device: fetch those still only in the cloud (best effort)
+      for (const id of Object.keys(Store.remotePhotoIdx())) await Store.getPhoto(id).catch(() => {});
+    }
+    for (const id of Object.keys(Store.remotePhotoIdx())) Store.setRemotePhoto(id, null);
+    if (window.Groups) await Groups.forget();
     session = null; keyP = null;
     saveSession();
     localStorage.removeItem(META);
@@ -141,11 +155,20 @@
     emit();
   };
 
+  // remove storage files by path, 100 at a time
+  Sync.removeFiles = async (paths) => {
+    for (let i = 0; i < paths.length; i += 100) await authed('/storage/v1/object/photos', { method: 'DELETE', body: { prefixes: paths.slice(i, i + 100) } });
+  };
+  // bytes of photos this account uploaded (personal and group)
+  Sync.usage = async () => +(await authed('/rest/v1/rpc/my_photo_bytes', { method: 'POST', body: {} })) || 0;
+
   Sync.deleteAccount = async () => {
-    const uid = session.uid;
-    const files = (await authed('/storage/v1/object/list/photos', { method: 'POST', body: { prefix: uid, limit: 1000, offset: 0 } })) || [];
-    if (files.length) await authed('/storage/v1/object/photos', { method: 'DELETE', body: { prefixes: files.map((f) => `${uid}/${f.name}`) } });
+    // own files everywhere, then the files of groups this account runs (they go with the group)
+    const mine = ((await authed('/rest/v1/rpc/my_photo_names', { method: 'POST', body: {} })) || []).map((x) => (typeof x === 'string' ? x : x.my_photo_names));
+    await Sync.removeFiles(mine);
+    if (window.Groups) await Groups.removeOwnedFiles().catch(() => {});
     await authed('/rest/v1/rpc/delete_me', { method: 'POST', body: {} });
+    Store.remotePhotoIdx && Object.keys(Store.remotePhotoIdx()).forEach((id) => Store.setRemotePhoto(id, null));
     await Sync.logout();
   };
 
@@ -160,49 +183,81 @@
   Store.saveHooks.push(() => { saves++; if (trackNow()) schedule(3000); });
 
   // ---- one sync round ----
-  const photoPath = (id, h) => `/storage/v1/object/photos/${session.uid}/${id}-${h}`;
+  const photoPath = (id, h) => `${session.uid}/${id}-${h}`;
   const photosOf = (recs, isRemote) => {
     const out = {};
     for (const [k, v] of Object.entries(recs)) if (k.startsWith('photo/') && (isRemote ? !v.d : true)) out[k.slice(6)] = isRemote ? v.v : v;
     return out;
   };
+  // photos come down only when shown (js/store.js Store.getPhoto)
+  Store.fetchRemote = async (id, h) => {
+    if (!Sync.loggedIn()) return null;
+    return dec.decode(await unseal(await authed(`/storage/v1/object/authenticated/photos/${photoPath(id, h)}`, { raw: true })));
+  };
+  const sameRecs = (a, b) => {
+    const ka = Object.keys(a);
+    if (ka.length !== Object.keys(b).length) return false;
+    return ka.every((k) => b[k] && b[k].u === a[k].u && !!b[k].d === !!a[k].d);
+  };
+  const metaSig = () => M.hashStr(localStorage.getItem(META) || '');
 
   const runOnce = async () => {
     for (let attempt = 0; attempt < 5; attempt++) {
       trackNow();
       const startSaves = saves;
-      const rows = await authed('/rest/v1/vault?select=rev,data', {});
+      // cheap check first: only the revision number
+      const head = await authed('/rest/v1/vault?select=rev', {});
+      const headRev = head && head[0] ? head[0].rev : 0;
+      if (headRev === session.rev && metaSig() === session.sig && !session.retry) return { localChanged: false, remoteChanged: false, idle: true };
+
+      const rows = headRev ? await authed('/rest/v1/vault?select=rev,data', {}) : [];
       const row = rows && rows[0];
       const remote = row ? (await unpackDoc(row.data)).recs || {} : {};
       const r = M.merge(load(META, {}), M.explode(Store.state, Store.photoIdx()), remote);
 
-      // photos: fetch what is new from other devices, drop what they deleted
-      const want = photosOf(r.map, false), remotePhotos = photosOf(remote, true), have = Store.photoIdx();
+      // photos: a newer copy in the cloud is fetched when shown; drop what other devices deleted
+      const want = photosOf(r.map, false), remotePhotos = photosOf(remote, true);
+      const local = Store.localPhotoIdx(), cloudOnly = Store.remotePhotoIdx();
       for (const [id, h] of Object.entries(want)) {
-        if (have[id] === h) continue;
-        const url = dec.decode(await unseal(await authed(`/storage/v1/object/authenticated/photos/${session.uid}/${id}-${h}`, { raw: true })));
-        await Store.putPhoto(id, url);
+        if (local[id] === h) { if (cloudOnly[id]) Store.setRemotePhoto(id, null); continue; }
+        if (remotePhotos[id] === h && cloudOnly[id] !== h) { if (local[id]) await Store.delPhoto(id); Store.setRemotePhoto(id, h); }
       }
-      for (const id of Object.keys(have)) if (!(id in want)) await Store.delPhoto(id);
+      for (const id of Object.keys(local)) if (!(id in want)) await Store.delPhoto(id);
+      for (const id of Object.keys(cloudOnly)) if (!(id in want)) Store.setRemotePhoto(id, null);
 
+      let rev = row ? row.rev : 0, quota = false;
       if (r.remoteChanged) {
+        const failed = [];
         for (const [id, h] of Object.entries(want)) {
-          if (remotePhotos[id] === h) continue;
+          if (remotePhotos[id] === h || Store.localPhotoIdx()[id] !== h) continue;
           const url = await Store.getPhoto(id);
-          if (url) await authed(photoPath(id, h), { method: 'POST', body: await seal(enc.encode(url)), headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' } });
+          if (!url) continue;
+          try {
+            await authed('/storage/v1/object/photos/' + photoPath(id, h), { method: 'POST', body: await seal(enc.encode(url)), headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'true' } });
+          } catch (e) {
+            if (!e.status || e.status === 401 || e.status >= 500) throw e;
+            failed.push(id); // over the 150 MB (or the file limit): the photo stays on this device, the rest syncs
+          }
         }
-        const data = await packDoc({ v: 1, recs: r.recs });
-        let ok = true;
-        if (row) {
-          const res = await authed(`/rest/v1/vault?rev=eq.${row.rev}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { rev: row.rev + 1, data, updated_at: new Date(Date.now()).toISOString() } });
-          ok = Array.isArray(res) && res.length > 0;
-        } else {
-          try { await authed('/rest/v1/vault', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: { rev: 1, data } }); }
-          catch (e) { if (e.status === 409) ok = false; else throw e; }
+        // a photo that could not be uploaded is left out of the cloud copy for now (retried on the next change)
+        for (const id of failed) { const k = 'photo/' + id; if (remote[k]) r.recs[k] = remote[k]; else delete r.recs[k]; }
+        quota = failed.length > 0;
+        if (!quota || !sameRecs(r.recs, remote)) {
+          const data = await packDoc({ v: 1, recs: r.recs });
+          let ok = true;
+          if (row) {
+            const res = await authed(`/rest/v1/vault?rev=eq.${row.rev}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { rev: row.rev + 1, data, updated_at: new Date(Date.now()).toISOString() } });
+            ok = Array.isArray(res) && res.length > 0;
+          } else {
+            try { await authed('/rest/v1/vault', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: { rev: 1, data } }); }
+            catch (e) { if (e.status === 409) ok = false; else throw e; }
+          }
+          if (!ok) continue; // another device saved in between: merge again
+          rev = row ? row.rev + 1 : 1;
+          const stale = Object.entries(remotePhotos).filter(([id, h]) => want[id] !== h && !failed.includes(id)).map(([id, h]) => photoPath(id, h));
+          if (stale.length && quota) { await Sync.removeFiles(stale).catch(() => {}); continue; } // space freed: try the waiting photos again
+          if (stale.length) Sync.removeFiles(stale).catch(() => {});
         }
-        if (!ok) continue; // another device saved in between: merge again
-        const stale = Object.entries(remotePhotos).filter(([id, h]) => want[id] !== h).map(([id, h]) => `${session.uid}/${id}-${h}`);
-        if (stale.length) authed('/storage/v1/object/photos', { method: 'DELETE', body: { prefixes: stale } }).catch(() => {});
       }
 
       if (saves !== startSaves) continue; // the user changed something meanwhile: go again so nothing is overwritten
@@ -211,6 +266,7 @@
         localStorage.setItem(META, JSON.stringify(r.meta));
         if (r.localChanged) Store.replaceState(M.implode(r.map, Store.state).state);
       } finally { applying = false; }
+      Object.assign(session, { rev, sig: metaSig(), retry: false, quota });
       return r;
     }
     throw new Error('Eşitleme tamamlanamadı; birazdan yeniden denenecek.');
@@ -239,6 +295,7 @@
   };
 
   Sync.start = () => {
+    if (session && session.quota) { session.retry = true; saveSession(); } // try the photos that did not fit again
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schedule(300); });
     window.addEventListener('online', () => schedule(300));
     setInterval(() => { if (document.visibilityState === 'visible') Sync.run().catch(() => {}); }, 120000);

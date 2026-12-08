@@ -1,7 +1,7 @@
 // Service worker: keeps the app shell in a cache so the app opens without internet.
 // Your data is not here: it lives in localStorage/IndexedDB and is never touched by this file.
 // VERSION is a hash of the files below, set by `node scripts/sw-version.mjs` (checked by tests/sw-list.test.mjs).
-const VERSION = 'koc-0cd5051c29';
+const VERSION = 'koc-604fba77d4';
 const SHELL = [
   './',
   'index.html',
@@ -27,6 +27,7 @@ const SHELL = [
   'js/deneme.js',
   'js/review.js',
   'js/insights.js',
+  'js/groups.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -41,7 +42,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'koc-group-photos').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.skipWaiting(); });

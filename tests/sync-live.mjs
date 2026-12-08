@@ -1,29 +1,23 @@
 // Live sync check against the real Supabase project in js/config.js, with a throwaway account that deletes
-// itself at the end ("Bulut hesabını sil"). Run: node tests/sync-live.mjs
-// Optional: SUPABASE_CHECK=1 also checks the database through the Management API (needs a token for api.supabase.com).
+// itself at the end ("Bulut hesabını sil"). Needs a Management API token for api.supabase.com (tests/live-seed.mjs):
+// accounts are only created with an invite, and the database is checked directly.
+// Run: node tests/sync-live.mjs
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { serve } from './serve.mjs';
+import { sql, seedGroup, testEmail } from './live-seed.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const step = (msg) => console.log('ok -', msg);
-const cfg = readFileSync(new URL('../js/config.js', import.meta.url), 'utf8');
-const ref = (cfg.match(/https:\/\/([a-z0-9]+)\.supabase\.co/) || [])[1];
-assert.ok(ref, 'js/config.js has no Supabase project');
-
-// SQL through the Management API (curl goes through this machine's proxy)
-const sql = (query) => JSON.parse(execFileSync('curl', ['-s', '-X', 'POST', `https://api.supabase.com/v1/projects/${ref}/database/query`,
-  '-H', 'Content-Type: application/json', '--data-binary', JSON.stringify({ query })]).toString());
-const check = process.env.SUPABASE_CHECK === '1';
+const check = true;
+const seed = seedGroup();
 
 const site = await serve();
 const browser = await chromium.launch();
 const problems = [];
-const email = `test-${randomBytes(4).toString('hex')}@calismakocu-test.dev`;
+const email = testEmail();
 const pass = randomBytes(12).toString('base64url');
 
 async function device(name, opts) {
@@ -41,10 +35,11 @@ const st = (d) => d.page.evaluate(() => Store.state);
 const run = (d) => d.page.evaluate(() => Sync.run().then(() => null, (e) => e.message));
 const login = async (d, create) => {
   await d.page.getByRole('button', { name: 'Ayarlar ve yedek' }).click();
-  await sheet(d).getByRole('button', { name: create ? 'Hesap oluştur' : 'Giriş yap' }).click();
+  await sheet(d).getByRole('button', { name: create ? 'Davetle hesap aç' : 'Giriş yap' }).click();
+  if (create) await sheet(d).getByLabel('Davet kodu').fill(seed.code);
   await sheet(d).getByLabel('E-posta').fill(email);
   await sheet(d).getByLabel('Parola', { exact: true }).fill(pass);
-  if (create) await sheet(d).getByLabel('Parola (tekrar)').fill(pass);
+  if (create) { await sheet(d).getByLabel('Parola (tekrar)').fill(pass); await sheet(d).getByLabel('Grupta görünecek adın').fill('Test'); }
   await sheet(d).locator('button[type=submit]').click();
 };
 const PNG = 'data:image/jpeg;base64,' + Buffer.from('live photo bytes '.repeat(40)).toString('base64');
@@ -62,7 +57,8 @@ try {
     });
   }, PNG);
   await login(A, true);
-  await A.page.getByText(/Hesap oluşturuldu\./).waitFor({ timeout: 30000 });
+  await A.page.getByText(/Hesap oluşturuldu\. Gruba katıldın\./).waitFor({ timeout: 30000 });
+  seed.remove(); // the seed group is not needed any more
   assert.equal(await A.page.evaluate(() => Sync.session().error), null, 'sync error on the phone');
   uid = await A.page.evaluate(() => JSON.parse(localStorage.getItem('koc.sync')).uid);
   step(`phone: test account created and data uploaded (${email})`);
@@ -81,8 +77,9 @@ try {
   let b = await st(B);
   assert.equal(b.logs.length, 1);
   assert.equal(b.errors[0].difficulty, 3);
+  assert.equal(await B.page.evaluate(() => Object.keys(Store.remotePhotoIdx()).join()), 'e1');
   assert.equal(await B.page.evaluate(() => Store.getPhoto('e1')), PNG);
-  step('computer: logged in, data and photo arrived from the real server');
+  step('computer: logged in, data arrived; the photo came down when asked for');
 
   await B.page.evaluate(() => Store.update((s) => { s.logs[0].solved = 25; }));
   assert.equal(await run(B), null);
@@ -108,6 +105,7 @@ try {
   }
   process.exitCode = 1;
 } finally {
+  try { seed.remove(); } catch (e) { console.error('seed cleanup:', e.message); }
   if (check && uid) {
     const left = sql(`select (select count(*) from auth.users where id = '${uid}') as users, (select count(*) from public.vault where user_id = '${uid}') as rows,
       (select count(*) from storage.objects where bucket_id = 'photos' and name like '${uid}/%') as files`)[0];

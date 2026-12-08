@@ -567,3 +567,48 @@ img.thumb:not([src]) { font-size: 0; color: transparent; }
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
   }
 }
+
+/* photo space (Settings) */
+.usage { margin: 4px 0 10px; }
+.usage .meta { margin: 0 0 4px; }
+.usage .bar { display: block; height: 8px; margin-bottom: 8px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+.usage .bar > span { display: block; height: 100%; background: var(--accent); }
+.usage .bar.warn > span { background: var(--danger); }
+.free-list { list-style: none; padding: 0; margin: 0; }
+.free-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.free-list label { gap: 10px; align-items: center; cursor: pointer; }
+.free-list .thumb { width: 52px; height: 52px; }
+.free-list input { width: 22px; height: 22px; flex: none; }
+
+/* groups */
+#group-btn { position: relative; }
+.hbadge {
+  position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger); color: #fff; font-size: .72rem; font-weight: 800; line-height: 18px; text-align: center;
+}
+:root[data-mode="dark"] .hbadge { color: var(--bg); }
+.group h2 { margin-top: 1.2rem; }
+.group .card h2 { margin: 0; }
+.group .card { margin-bottom: 12px; }
+.goal-num { font-size: 1.6rem; font-weight: 800; margin: 6px 0; }
+.goal .mine { margin: 6px 0 10px; }
+.goal .bar { display: block; height: 10px; background: var(--surface); border-radius: 5px; overflow: hidden; }
+.goal .bar > span { display: block; height: 100%; background: var(--leaf); }
+.goal .mine .meta { margin: 4px 0 0; }
+.gq { display: flex; flex-direction: column; gap: 6px; }
+.gq.closed { opacity: .92; }
+.gphoto { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; background: var(--surface-2); cursor: zoom-in; }
+.gphoto:not([src]) { width: 100%; height: 140px; }
+.answers { list-style: none; padding: 0 0 0 12px; margin: 4px 0; border-left: 3px solid var(--accent-soft); display: flex; flex-direction: column; gap: 10px; }
+.answers .note { margin: 4px 0 0; }
+.link.small { font-size: .85rem; }
+.members { list-style: none; padding: 0; margin: 8px 0; }
+.members li { padding: 6px 0; border-bottom: 1px solid var(--line); gap: 8px; }
+.members .tag { margin-left: 6px; }
+.invite { margin: 12px 0; }
+.invite .code { box-sizing: border-box; width: 100%; max-width: 100%; text-overflow: ellipsis; font-family: ui-monospace, monospace; font-size: .8rem; margin: 6px 0 8px; }
+.group details.more { margin: 12px 0; }
+.group details.more .card { margin-top: 10px; }
+@media (min-width: 900px) {
+  main[data-route="grup"] > section > .stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}

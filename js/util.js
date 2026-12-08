@@ -41,6 +41,7 @@
     flag: '<path d="M5.5 21V4M5.5 4.5c4-2 7 2 13 0v9c-6 2-9-2-13 0"/>',
     redo: '<path d="M18.5 9.5A7 7 0 1 0 19 14"/><path d="M19 4.5v5h-5"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.3 14.6c1.8.6 2.9 2.2 3.2 4.9"/>',
     sprout: '<path d="M12 21v-8.5"/><path d="M12 12.5C12 8 8.8 5.5 4 5.8c0 4.5 3.3 6.9 8 6.7z"/><path d="M12 15c0-4 2.8-6.3 7.5-6 0 4-2.9 6.1-7.5 6z"/>',
   };
   U.icon = (name) => {
@@ -114,8 +115,9 @@
     document.head.append(sc);
   }));
   U.HEIC_TIP = 'Kalıcı çözüm: Kamera → Ayarlar → Gelişmiş seçenekler → "Yüksek verimli resimler" kapalı olursa fotoğraflar JPEG kaydedilir.';
-  // U.resizeImage(file, max, quality, onStatus) -> JPEG data URL; throws an Error with a message for the user
-  U.resizeImage = async (file, max = 1000, quality = 0.75, onStatus) => {
+  // U.resizeImage(file, max, quality, onStatus) -> grey-scale WebP data URL (JPEG where the browser can't make WebP);
+  // throws an Error with a message for the user. Questions are print on paper, so grey keeps them sharp at ~1/3 the size.
+  U.resizeImage = async (file, max = 1000, quality = 0.6, onStatus) => {
     let img;
     try {
       img = await decodeImage(file);
@@ -138,9 +140,19 @@
     const scale = Math.min(1, max / Math.max(w, hgt));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(hgt * scale));
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
     if (img.close) img.close();
-    return c.toDataURL('image/jpeg', quality);
+    try {
+      const im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
+      for (let i = 0; i < d.length; i += 4) { // grey with a slight contrast lift
+        const v = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] - 128) * 1.1 + 136;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx.putImageData(im, 0, 0);
+    } catch (e) { /* keep colour */ }
+    const webp = c.toDataURL('image/webp', quality);
+    return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', quality);
   };
 
   // ---- toast ----

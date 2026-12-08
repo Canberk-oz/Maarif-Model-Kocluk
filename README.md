@@ -27,6 +27,14 @@ YKS 2028'e (Türkiye Yüzyılı Maarif Modeli'nin ilk lise kuşağı) hazırlana
 
 **Hesap ve eşitleme (Ayarlar):** telefon, bilgisayar ve tablet aynı verileri kullanır. Veriler cihazda parolayla şifrelenip kendi Supabase projene gider; sunucu içeriği okuyamaz. Kurulum: [docs/ESITLEME.md](docs/ESITLEME.md). Bilgisayarda ve yatay tablette menü solda durur.
 
+**Grup (üstteki 👥):** arkadaşlarınla grup. Kimse kimsenin ilerlemesini görmez:
+- **Haftalık ortak hedef:** grubu kuran koyar. Hedefe ulaşanın adının yanında yalnızca "✓" çıkar; sayılar görünmez.
+- **Soru sor:** takıldığın soruyu (hata defterinden **Gruba sor** ile, fotoğrafıyla) sorarsın. Arkadaşların yazıyla ve/veya fotoğrafla cevaplar; anlayınca **Anladım** dersin.
+- Gruptaki her şey davet koduyla şifrelenir; sunucu okuyamaz. Soru ve cevap fotoğrafları "Anladım"dan 30 gün sonra (en geç 60 gün sonra) silinir, yazılar kalır.
+- Yeni hesap yalnızca bir grubun davetiyle açılır.
+
+**Fotoğraflar:** gri tonlu WebP olarak kaydedilir; renkli JPEG'in üçte biri kadar yer tutar, yazı net kalır. Kişi başına 150 MB bulut alanı var (Ayarlar'da görünür). Dolunca **Yer aç**, defterden çıkmış soruların fotoğraflarını seçip siler. Fotoğraflar diğer cihazlara ancak açıldıklarında iner.
+
 Hesapla giriş yapılmadıysa veriler yalnızca cihazın tarayıcısında saklanır (sunucu yok). **Ayarlar > Yedek al** ile düzenli yedek al.
 
 ## Dosyalar
@@ -48,6 +56,8 @@ node tests/smoke.mjs           # uçtan uca (Playwright, telefon görünümü, y
 node tests/offline.mjs         # internet yokken açılış
 node tests/sync.mjs            # iki cihaz arasında eşitleme (sahte Supabase ile)
 node tests/sync-live.mjs       # gerçek Supabase projesinde, kendini silen bir deneme hesabıyla
+node tests/groups-live.mjs     # gerçek projede grup: davetle kayıt, hedef ✓, soru-cevap, fotoğraf süresi, çıkarılan üye
+                               # (iki canlı test de api.supabase.com için bir erişim anahtarı ister: tests/live-seed.mjs)
 SMOKE_URL=https://canberk-oz.github.io/Maarif-Model-Kocluk/ node tests/smoke.mjs  # yayındaki sitede
 node scripts/validate-data.mjs # konu verisi
 ```

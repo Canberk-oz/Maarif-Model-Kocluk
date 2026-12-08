@@ -10,7 +10,7 @@
 
   M.LOCAL_SETTINGS = ['theme', 'lastBackup']; // stay per device
   const LISTS = [['log', 'logs'], ['error', 'errors'], ['deneme', 'denemeler']]; // arrays of records with an id
-  const MAPS = [['week', 'program'], ['topic', 'topics'], ['review', 'reviews'], ['goal', 'goals']]; // objects keyed by id
+  const MAPS = [['week', 'program'], ['topic', 'topics'], ['review', 'reviews'], ['goal', 'goals'], ['group', 'groups']]; // objects keyed by id
   const TOMBSTONE_DAYS = 180;
 
   // 32-bit FNV-1a of a string, as base36
@@ -33,7 +33,7 @@
 
   // { key: value } -> { state, photos }; device-only settings and array order come from `base`
   M.implode = (map, base = {}) => {
-    const state = { ...base, settings: {}, topics: {}, logs: [], program: {}, errors: [], denemeler: [], reviews: {}, goals: {} };
+    const state = { ...base, settings: {}, topics: {}, logs: [], program: {}, errors: [], denemeler: [], reviews: {}, goals: {}, groups: {} };
     const photos = {};
     for (const k of M.LOCAL_SETTINGS) if (base.settings && base.settings[k] !== undefined) state.settings[k] = base.settings[k];
     const keys = Object.keys(map).sort();

@@ -13,7 +13,7 @@
     ['hatalar', 'Hatalar', 'notebook'],
     ['denemeler', 'Denemeler', 'trend'],
   ];
-  const HIDDEN = [['istatistik', 'İstatistik']]; // reached from the header, not the bottom nav
+  const HIDDEN = [['istatistik', 'İstatistik'], ['grup', 'Grup']]; // reached from the header, not the bottom nav
   const ALL = [...ROUTES, ...HIDDEN];
   const current = () => {
     const r = (location.hash.match(/^#\/(\w+)/) || [])[1];
@@ -39,10 +39,21 @@
     if (sameRoute) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
     document.querySelectorAll('.nav a').forEach((a) => a.setAttribute('aria-current', a.dataset.route === route ? 'page' : 'false'));
     document.getElementById('stats-btn').setAttribute('aria-current', route === 'istatistik' ? 'page' : 'false');
+    document.getElementById('group-btn').setAttribute('aria-current', route === 'grup' ? 'page' : 'false');
+    App.groupBadge();
     const due = Store.state.errors.filter((e) => S.isDue(e, S.today())).length;
     const badge = document.querySelector('.nav a[data-route="hatalar"] .badge');
     badge.textContent = due || ''; badge.hidden = !due;
     document.title = `${ALL.find((x) => x[0] === route)[1]} · Çalışma Koçu`;
+  };
+
+  // new questions and answers in groups since they were last opened (js/groups.js)
+  App.groupBadge = () => {
+    const b = document.querySelector('#group-btn .hbadge');
+    if (!b) return;
+    const n = window.Groups && Sync.loggedIn() ? Groups.news() : 0;
+    b.textContent = n > 9 ? '9+' : n || ''; b.hidden = !n;
+    document.getElementById('group-btn').setAttribute('aria-label', n ? `Grup: ${n} yeni` : 'Grup');
   };
 
   // ---- colour theme ----
@@ -87,30 +98,44 @@
     return S.toISO(d) === S.today() ? `bugün ${hm}` : `${U.fmtDate(S.toISO(d))} ${hm}`;
   };
 
-  App.openLogin = (create = false, email = '') => {
+  // create = a new account: only with an invite code from a group (checked by the server before the account exists)
+  App.openLogin = (create = false, email = '', invite = '') => {
     U.sheet(create ? 'Hesap oluştur' : 'Giriş yap', (close) => {
       const mail = h('input', { type: 'email', autocomplete: 'username', required: true, value: email, placeholder: 'ornek@gmail.com' });
       const pass = h('input', { type: 'password', autocomplete: create ? 'new-password' : 'current-password', required: true, minlength: create ? 8 : null });
       const pass2 = create && h('input', { type: 'password', autocomplete: 'new-password', required: true });
+      const code = create && h('input', { type: 'text', required: true, value: invite, autocomplete: 'off', spellcheck: 'false', placeholder: 'Davet bağlantısı ya da kodu' });
+      const nick = create && h('input', { type: 'text', required: true, maxlength: 40, autocomplete: 'nickname', placeholder: 'Örn. Ayşe' });
       const btn = h('button', { class: 'btn primary block', type: 'submit' }, create ? 'Hesap oluştur' : 'Giriş yap');
       const form = h('form', { class: 'form', onsubmit: async (e) => {
         e.preventDefault();
         if (create && pass.value.length < 8) return showErr('Parola en az 8 karakter olsun.');
         if (create && pass.value !== pass2.value) return showErr('Parolalar aynı değil.');
+        const inv = create ? await Groups.inviteFor(code.value) : null;
+        if (create && !inv) return showErr('Davet kodu geçersiz: grubu kuran arkadaşından aldığın bağlantıyı ya da kodu eksiksiz yapıştır.');
         btn.disabled = true; btn.textContent = create ? 'Hesap oluşturuluyor…' : 'Giriş yapılıyor…';
         try {
-          const r = await Sync.login(mail.value, pass.value, { create });
+          const r = await Sync.login(mail.value, pass.value, { create, invite: inv });
+          let joined = '';
+          if (create) {
+            try { App.ui.group = await Groups.join(code.value, nick.value.trim()); joined = ' Gruba katıldın.'; }
+            catch (x) { joined = ' Gruba katılamadın: ' + x.message; }
+          }
           close();
           const s = Sync.session();
-          U.toast((create ? 'Hesap oluşturuldu.' : 'Giriş yapıldı.') + (s && s.error ? ' ' + s.error : r && r.localChanged ? ' Veriler eşitlendi.' : ''));
+          U.toast((create ? 'Hesap oluşturuldu.' : 'Giriş yapıldı.') + joined + (s && s.error ? ' ' + s.error : r && r.localChanged ? ' Veriler eşitlendi.' : ''));
+          if (create && /davet=/.test(location.hash)) location.hash = '#/grup';
         } catch (x) {
           showErr(x.message);
           btn.disabled = false; btn.textContent = create ? 'Hesap oluştur' : 'Giriş yap';
         }
       } },
+      create && h('p', { class: 'meta' }, 'Hesap yalnızca bir gruptan aldığın davetle açılır. Davetin yoksa uygulamayı hesapsız kullanmaya devam edebilirsin.'),
+      create && h('label', { class: 'field' }, h('span', { class: 'label' }, 'Davet kodu'), code),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'E-posta'), mail),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Parola'), pass),
       create && h('label', { class: 'field' }, h('span', { class: 'label' }, 'Parola (tekrar)'), pass2),
+      create && h('label', { class: 'field' }, h('span', { class: 'label' }, 'Grupta görünecek adın'), nick),
       create && h('p', { class: 'notice' }, h('span', {}, h('b', {}, 'Parolanı bir yere yaz. '),
         'Veriler bu parolayla şifrelenir; unutursan buluttaki kopya açılamaz ve parola sıfırlanamaz. Cihazlardaki veriler yine durur.')),
       btn);
@@ -119,9 +144,52 @@
     });
   };
 
+  // ---- photo space (150 MB per person) ----
+  const mb = (b) => (b / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: b < 10485760 ? 1 : 0 });
+  App.openFreeSpace = () => {
+    const list = Store.state.errors.filter((e) => e.status === 'bitti' && e.hasPhoto).sort((a, b) => ((a.closed || '') < (b.closed || '') ? -1 : 1));
+    U.sheet('Yer aç', (close) => {
+      if (!list.length) return h('p', { class: 'empty' }, 'Silinebilecek fotoğraf yok: yalnızca defterden çıkmış (iki kez doğru çözdüğün) soruların fotoğrafları burada listelenir.');
+      const picked = new Set();
+      const btn = h('button', { class: 'btn danger block', disabled: true }, 'Seçilenleri sil');
+      const upd = () => { btn.disabled = !picked.size; btn.textContent = picked.size ? `Seçilen ${picked.size} fotoğrafı sil` : 'Seçilenleri sil'; };
+      btn.addEventListener('click', async () => {
+        if (!(await U.confirm(`${picked.size} fotoğraf silinsin mi? Hata kayıtları kalır, yalnızca fotoğrafları silinir.`, 'Sil', true))) return;
+        for (const id of picked) await Store.delPhoto(id);
+        Store.update((st) => { st.errors.forEach((e) => { if (picked.has(e.id)) e.hasPhoto = false; }); });
+        close(); U.toast(`${picked.size} fotoğraf silindi.`);
+      });
+      return h('div', { class: 'form' },
+        h('p', { class: 'meta' }, 'Defterden çıkmış soruların fotoğrafları, en eskisi üstte. Hata kayıtları silinmez.'),
+        h('div', { class: 'row wrap' },
+          h('button', { class: 'btn small ghost', onclick: (ev) => { list.forEach((e) => picked.add(e.id)); ev.target.closest('.form').querySelectorAll('input[type=checkbox]').forEach((c) => { c.checked = true; }); upd(); } }, 'Hepsini seç')),
+        h('ul', { class: 'free-list' }, list.map((e) => {
+          const img = h('img', { class: 'thumb', alt: '' });
+          Store.getPhoto(e.id).then((u) => { if (u) img.src = u; });
+          return h('li', {}, h('label', { class: 'row' },
+            h('input', { type: 'checkbox', onchange: (ev) => { if (ev.target.checked) picked.add(e.id); else picked.delete(e.id); upd(); } }),
+            img, h('span', { class: 'grow' }, h('b', {}, U.topicName(e.topicId)), h('span', { class: 'meta' }, ` · bitti ${U.fmtDate(e.closed)}`))));
+        })),
+        btn);
+    });
+  };
+  const usageLine = () => {
+    const box = h('div', { class: 'usage' }, h('p', { class: 'meta' }, 'Fotoğraf alanı hesaplanıyor…'));
+    Sync.usage().then((b) => {
+      const pct = Math.min(100, (100 * b) / Sync.QUOTA), s = Sync.session();
+      box.replaceChildren(
+        h('p', { class: 'meta' }, `Fotoğraf alanı: ${mb(b)} MB / ${mb(Sync.QUOTA)} MB`),
+        h('span', { class: 'bar' + (pct >= 80 ? ' warn' : ''), role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct), 'aria-label': 'Fotoğraf alanı' }, h('span', { style: { width: pct + '%' } })),
+        (pct >= 80 || (s && s.quota)) && h('p', { class: 'notice' }, h('span', {}, s && s.quota ? 'Fotoğraf alanın doldu: yeni fotoğraflar şimdilik yalnızca bu cihazda. ' : 'Fotoğraf alanın dolmak üzere. ',
+          'Defterden çıkmış soruların fotoğraflarını silerek yer açabilirsin.')),
+        h('button', { class: 'btn small ghost', onclick: App.openFreeSpace }, 'Yer aç'));
+    }).catch(() => box.replaceChildren());
+    return box;
+  };
+
   const accountSection = () => {
     const box = h('div', { class: 'account' });
-    let unsub = null;
+    let unsub = null, usage = null;
     const render = () => {
       if (box.dataset.drawn && !box.isConnected) { unsub(); return; }
       box.dataset.drawn = '1';
@@ -135,13 +203,14 @@
           h('p', { class: 'meta' }, 'Giriş yaparsan veriler telefon, bilgisayar ve tablet arasında kendiliğinden eşitlenir. Veriler gönderilmeden önce parolanla şifrelenir; sunucu içeriğini okuyamaz.'),
           h('div', { class: 'row wrap' },
             h('button', { class: 'btn primary', onclick: () => App.openLogin(false) }, 'Giriş yap'),
-            h('button', { class: 'btn ghost', onclick: () => App.openLogin(true) }, 'Hesap oluştur')));
+            h('button', { class: 'btn ghost', onclick: () => App.openLogin(true) }, 'Davetle hesap aç')));
         return;
       }
       const line = Sync.running ? 'Eşitleniyor…' : s.error || `Son eşitleme: ${ago(s.last)}`;
       box.replaceChildren(
         h('p', { class: 'account-mail' }, h('b', {}, s.email)),
         h('p', { class: 'meta sync-line' + (s.error && !Sync.running ? ' warn' : '') }, line),
+        usage || (usage = usageLine()),
         h('div', { class: 'row wrap' },
           s.needLogin
             ? h('button', { class: 'btn primary', onclick: () => App.openLogin(false, s.email) }, 'Tekrar giriş yap')
@@ -254,10 +323,12 @@
         id === 'hatalar' ? h('span', { class: 'badge', hidden: true, 'aria-label': 'bugün tekrar' }) : null)));
     document.getElementById('settings-btn').replaceChildren(U.icon('sliders'));
     document.getElementById('stats-btn').replaceChildren(U.icon('chart'));
+    document.getElementById('group-btn').replaceChildren(U.icon('people'), h('span', { class: 'hbadge', hidden: true }));
     document.getElementById('fab').replaceChildren(U.icon('plus'));
     document.querySelector('.brand').prepend(U.icon('sprout'));
     document.getElementById('settings-btn').addEventListener('click', App.openSettings);
     document.getElementById('stats-btn').addEventListener('click', () => { location.hash = '#/istatistik'; });
+    document.getElementById('group-btn').addEventListener('click', () => { location.hash = '#/grup'; });
     document.getElementById('fab').addEventListener('click', () => F.openLog());
     window.addEventListener('hashchange', App.render);
     Store.onChange(App.render);
@@ -267,6 +338,7 @@
     App.render();
     App.registerSW();
     Sync.start();
+    Groups.start();
   };
   document.addEventListener('DOMContentLoaded', App.start);
 })();

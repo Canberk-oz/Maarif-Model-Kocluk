@@ -226,7 +226,7 @@
       const fileInput = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', id: pid, onchange: (e) => {
         const f = e.target.files[0]; if (!f) return;
         const status = (t) => { photoBtn.textContent = t; photoBtn.setAttribute('aria-busy', 'true'); photoBtn.classList.add('busy'); };
-        pending = U.resizeImage(f, 1000, 0.75, status)
+        pending = U.resizeImage(f, 1000, 0.6, status)
           .then((url) => { photo = url; showPreview(url); })
           .catch((x) => { preview.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, x.message)); U.toast('Fotoğraf eklenemedi.'); })
           .finally(() => { pending = null; photoBtn.textContent = photoBtnText; photoBtn.removeAttribute('aria-busy'); photoBtn.classList.remove('busy'); e.target.value = ''; });

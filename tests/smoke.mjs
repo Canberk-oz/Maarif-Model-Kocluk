@@ -78,7 +78,7 @@ await sheet().locator('.photo-preview img').waitFor();
 // a Samsung gallery HEIC, sent with no type and no extension: converted to JPEG
 await sheet().locator('input[type=file]').setInputFiles({ name: 'image', mimeType: 'application/octet-stream', buffer: readFileSync(new URL('./fixtures/soru.heic', import.meta.url)) });
 await page.waitForFunction(() => { const i = document.querySelector('.sheet .photo-preview img'); return i && i.naturalWidth === 1000; });
-assert.match(await sheet().locator('.photo-preview img').getAttribute('src'), /^data:image\/jpeg/);
+assert.match(await sheet().locator('.photo-preview img').getAttribute('src'), /^data:image\/(webp|jpeg)/);
 await sheet().getByPlaceholder('Kitap, sayfa, soru no').fill('Test kitabı s.12 no.4');
 await sheet().getByRole('radio', { name: '4', exact: true }).click();
 await shot('03-error-form');
@@ -129,7 +129,7 @@ await page.clock.setFixedTime(new Date('2026-12-08T09:00:00'));
 await go('hatalar');
 assert.equal(await page.locator('.nav .badge').textContent(), '1');
 await page.locator('.error-card .thumb').waitFor();
-assert.match(await page.locator('.error-card .thumb').getAttribute('src'), /^data:image\/jpeg/);
+assert.match(await page.locator('.error-card .thumb').getAttribute('src'), /^data:image\/(webp|jpeg)/);
 await shot('04-errors-due');
 await page.locator('.error-card .diff', { hasText: 'Zorluk 4/5' }).waitFor();
 await page.getByRole('combobox', { name: 'Zorluk' }).selectOption('zor');
